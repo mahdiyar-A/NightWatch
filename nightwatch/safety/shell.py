@@ -21,12 +21,23 @@ _SKIP = {"operator", "pipe", "reservedword"}
 
 
 @dataclass(frozen=True)
+class Word:
+    """One argv word: its value after quote removal, its source slice, and what bash would do to it."""
+    text: str
+    raw: str
+    assignment: bool = False     # `VAR=value` prefix (changes the program's environment)
+    expands: bool = False        # $VAR, ${..}, $(..), backticks or ~: the value is not what we read
+    glob: bool = False           # unquoted * ? [ or brace expansion: bash rewrites the argument list
+
+
+@dataclass(frozen=True)
 class Atom:
     text: str                    # words joined by single spaces, quotes removed (bash semantics)
     raw: str                     # the source slice as written
     opaque: bool = False
     write_redirect: bool = False
     reason: str = ""             # why an atom is opaque
+    words: tuple[Word, ...] = ()  # argv as bash would build it (empty for opaque/compound atoms)
 
 
 class _Opaque(Exception):
@@ -106,12 +117,80 @@ def _is_write(redirect) -> bool:
     return getattr(target, "word", "") not in _HARMLESS_TARGETS
 
 
+_EXPANSION_PARTS = {"parameter", "commandsubstitution", "processsubstitution", "tilde"}
+
+
+def _has_expansion(node) -> bool:
+    for p in getattr(node, "parts", None) or []:
+        if p.kind in _EXPANSION_PARTS or _has_expansion(p):
+            return True
+    return False
+
+
+def _unquoted_glob(raw: str) -> bool:
+    """True when bash would pathname- or brace-expand this word (glob chars outside quotes)."""
+    quote = ""
+    i = 0
+    brace_open = False
+    while i < len(raw):
+        c = raw[i]
+        if quote == "'":
+            if c == "'":
+                quote = ""
+        elif c == "\\":
+            i += 1                                # escaped char is literal (also inside "")
+        elif quote == '"':
+            if c == '"':
+                quote = ""
+        elif c in "'\"":
+            quote = c
+        elif c in "*?[":
+            return True
+        elif c == "{":
+            brace_open = True
+        elif brace_open and c in ",." and (c == "," or raw[i:i + 2] == ".."):
+            return True
+        i += 1
+    return False
+
+
+def _word(p, src: str) -> Word:
+    s, e = p.pos
+    raw = src[s:e]
+    return Word(p.word, raw, assignment=p.kind == "assignment",
+                expands=_has_expansion(p) or "`" in raw or "$" in _strip_single_quoted(raw),
+                glob=_unquoted_glob(raw))
+
+
+def _strip_single_quoted(raw: str) -> str:
+    out, quote, i = [], "", 0
+    while i < len(raw):
+        c = raw[i]
+        if quote == "'":
+            if c == "'":
+                quote = ""
+        elif c == "\\" and i + 1 < len(raw):
+            i += 2
+            continue
+        else:
+            if c == "'" and quote == "":
+                quote = "'"
+            elif c == '"':
+                quote = "" if quote == '"' else '"'
+            else:
+                out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def _command_atom(node, src: str, atoms: list[Atom]) -> Atom:
     words: list[str] = []
+    argv: list[Word] = []
     write = False
     for p in node.parts:
         if p.kind in ("word", "assignment"):
             words.append(p.word)
+            argv.append(_word(p, src))
             _walk_word_parts(p, src, atoms)
         elif p.kind == "redirect":
             write = _is_write(p) or write
@@ -122,4 +201,4 @@ def _command_atom(node, src: str, atoms: list[Atom]) -> Atom:
         else:
             raise _Opaque(f"unsupported_{p.kind}")
     s, e = node.pos
-    return Atom(" ".join(words), src[s:e], write_redirect=write)
+    return Atom(" ".join(words), src[s:e], write_redirect=write, words=tuple(argv))

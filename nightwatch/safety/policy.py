@@ -1,7 +1,10 @@
-"""Org policy layer: deny rules, then allow rules, over EVERY atomic command.
+"""Org policy layer, over EVERY atomic command: deny rules, then word checks, then grammars.
 
-Rules come from the seeded read-only allowlist (`policy_seed.yaml`) plus the org's rows in
-`policy_rules`. Org regexes are user input, so they are compiled with the `regex` library
+Per atom: seeded and org deny rules (any hit blocks); opaque constructs and write redirects
+block; every word must pass `grammar.word_problem` (no expansion, glob, VAR= prefix or
+sensitive path); then the program must be accepted by its argument grammar
+(`command_grammars.yaml`: known-safe flags, typed operands). An allow rule (seed
+`policy_seed.yaml` or the org's rows in `policy_rules`) can admit an atom no grammar accepts. Org regexes are user input, so they are compiled with the `regex` library
 (per-match timeouts) and screened for catastrophic-backtracking shapes such as `(a+)+`:
 * a risky or invalid ALLOW rule is dropped (dropping an allow can only deny more);
 * a risky DENY rule is kept, and a match that times out counts as a hit;
@@ -21,6 +24,7 @@ import regex
 import yaml
 
 from ..db import Database
+from .grammar import check_program, word_problem
 from .shell import split_command
 from .verdict import LAYER_POLICY, Verdict
 
@@ -72,9 +76,26 @@ class PolicySet:
                                      "construct cannot be evaluated command by command")
             if atom.write_redirect:
                 return Verdict.block(LAYER_POLICY, "policy.write_redirect", "output redirection writes a file")
-            if not any(_allow_hit(rule, atom.text) for rule in self.allow):
+            if not atom.words:
+                return Verdict.block(LAYER_POLICY, "policy.opaque.no_words", "no argv to evaluate")
+            for w in atom.words:
+                problem = word_problem(w)
+                if problem:
+                    return Verdict.block(LAYER_POLICY, f"policy.args.{problem}",
+                                         f"argument {w.raw[:60]!r} is not allowed ({problem})")
+            prog = atom.words[0].text
+            known, problem = check_program(atom.words)
+            if not problem:
+                continue
+            # The seeded grammar refused (or does not know) this program: only an explicit allow
+            # rule (seed or org) can still vouch for the atom.
+            if any(_allow_hit(rule, atom.text) for rule in self.allow):
+                continue
+            if not known:
                 return Verdict.block(LAYER_POLICY, "policy.not_allowlisted",
-                                     f"command {atom.text.split(' ', 1)[0]!r} is not on the allowlist")
+                                     f"command {prog!r} is not on the allowlist")
+            return Verdict.block(LAYER_POLICY, f"policy.args.{prog[:24]}",
+                                 f"{prog} arguments outside its read-only grammar ({problem})")
         return Verdict.allow(LAYER_POLICY)
 
 

@@ -1,0 +1,359 @@
+# Per-program argument grammars for the seeded read-only allowlist (safety layer 3).
+#
+# A program is allowed only through its grammar: every flag must be listed here (unknown flags
+# are rejected, so a newly discovered dangerous flag such as `rg --pre` or `sort
+# --compress-program` is denied by default rather than needing a deny rule), every option value
+# and operand is type-checked, and subcommands are an explicit list. Program-independent checks
+# (no $/backtick/~ expansion, no unquoted globs, no VAR= prefixes, no sensitive paths, no cloud
+# metadata hosts) run on every word before any grammar (see grammar.py).
+#
+# Spec fields:
+#   flags:     boolean flags. Short ones (`-x`) may be clustered (`-sS`) unless single_dash_long.
+#   options:   flag -> value type. Value as `--opt=v`, `--opt v`, `-o v` or `-ov`.
+#   operands:  type of every positional, or a list [first, second, ..., rest] (the last repeats);
+#              `none` forbids positionals. max_operands caps their number.
+#   subcommands: name -> spec. The first positional picks one; the parent's flags/options stay valid.
+#   requires_any: at least one of these flags must be present (e.g. `ping -c`, `top -b`).
+#   numeric_flag: allow `-N` (head -100, tail -50).
+#   plus_options: allow `+word` / `+word=value` query options (dig).
+#   single_dash_long: `-name` is one token (find, openssl); no clustering.
+#   raw_operands: every word after the program is an operand (test, echo-like builtins).
+# Value types: text, int, path, url, host, hostport, duration, k8s_name, k8s_resource,
+#   jq_filter, yq_filter, no_at (text not starting with @: curl would read a file),
+#   a list (enum), or `re:<regex>` (full match).
+
+types:
+  duration: 're:\d+(?:\.\d+)?(?:ms|s|m|h|d)?'
+  k8s_name: 're:[A-Za-z0-9][A-Za-z0-9._:/-]{0,252}'
+  selector: 're:[A-Za-z0-9._/!=,() -]{1,500}'
+  k8s_output: 're:(?:wide|yaml|json|name|(?:jsonpath|custom-columns|go-template)=.{1,500})'
+  git_rev: 're:[A-Za-z0-9._/~^@{}:-]{1,200}'
+  date_text: 're:[A-Za-z0-9 :.,+/-]{1,64}'
+
+network:
+  # Hosts curl may contact. Literal IPs must be canonical dotted-quad in a private range; every
+  # other IP notation (hex, octal, integer, IPv6) is rejected. Single-label names are cluster or
+  # search-domain services. Widen per org with an org allow rule (policy_rules) if needed.
+  allow_single_label: true
+  allow_host_suffixes: [.svc, .svc.cluster.local, .cluster.local, .internal, .local, .lan, .home.arpa, .localhost]
+  allow_private_ipv4: true
+  deny_hosts: [metadata.google.internal, metadata, instance-data, instance-data.ec2.internal, metadata.azure.internal]
+
+sensitive_paths:
+  # Segment patterns (fnmatch per segment, case-insensitive), matched contiguously anywhere in a
+  # normalised path-like word, so `../../etc/shadow` and `--file=/etc/shadow` are caught too.
+  - etc/shadow
+  - etc/shadow-
+  - etc/gshadow
+  - etc/gshadow-
+  - etc/sudoers
+  - etc/sudoers.d
+  - etc/security/opasswd
+  - etc/ssl/private
+  - etc/kubernetes/*.conf
+  - etc/kubernetes/pki
+  - var/lib/kubelet/pki
+  - proc/*/environ
+  - proc/*/mem
+  - proc/*/root
+  - proc/*/cwd
+  - proc/*/fd
+  - proc/*/task
+  - proc/kcore
+  - dev/mem
+  - dev/kmem
+  - dev/tcp
+  - dev/udp
+  - var/run/secrets
+  - run/secrets
+  - root
+  - .ssh
+  - .aws
+  - .kube
+  - .gnupg
+  - .azure
+  - .config/gcloud
+  - .docker/config.json
+  - .git-credentials
+  - .netrc
+  - .pgpass
+  - .my.cnf
+  - .vault-token
+  - .env
+  - .env.*
+  - id_rsa*
+  - id_dsa*
+  - id_ecdsa*
+  - id_ed25519*
+  - '*.key'
+  - '*.p12'
+  - '*.pfx'
+  - '*.jks'
+  - '*.keystore'
+
+programs:
+  # --- Kubernetes / Helm / containers ---------------------------------------------------------
+  kubectl:
+    flags: [-A, --all-namespaces, --no-headers, --show-labels, --show-kind, -p, --previous, --timestamps,
+            --all-containers, --prefix, --ignore-not-found]
+    options:
+      -n: k8s_name
+      --namespace: k8s_name
+      --context: k8s_name
+      -o: k8s_output
+      --output: k8s_output
+      -l: selector
+      --selector: selector
+      --field-selector: selector
+      -c: k8s_name
+      --container: k8s_name
+      --since: duration
+      --since-time: date_text
+      --tail: 're:-?\d+'
+      --limit-bytes: int
+      --sort-by: 're:[A-Za-z0-9.\[\]_{}-]{1,200}'
+      -L: selector
+      --label-columns: selector
+      --request-timeout: duration
+      --max-log-requests: int
+      --for: 're:[A-Za-z]+=[A-Za-z0-9._-]+'
+    subcommands:
+      get: {operands: k8s_resource}
+      describe: {operands: k8s_name}
+      logs: {operands: k8s_name, max_operands: 2}
+      top: {operands: [['pod', 'pods', 'po', 'node', 'nodes', 'no'], k8s_name], max_operands: 2}
+      explain: {operands: 're:[A-Za-z0-9.-]{1,200}', max_operands: 1, flags: [--recursive]}
+      version: {operands: none, flags: [--client, --short]}
+      api-resources: {operands: none, flags: [--namespaced=true, --namespaced=false, --cached], options: {--api-group: k8s_name, --verbs: k8s_name}}
+      api-versions: {operands: none}
+      cluster-info: {operands: none}
+      events: {operands: none, options: {--types: 're:[A-Za-z,]{1,64}'}}
+      auth:
+        operands: none
+        subcommands:
+          can-i: {operands: k8s_name, max_operands: 3, flags: [--list]}
+  helm:
+    flags: [-a, --all, -A, --all-namespaces, --short, --deployed, --failed, --pending, --superseded, --uninstalled, --uninstalling]
+    options: {-n: k8s_name, --namespace: k8s_name, --kube-context: k8s_name, -o: [table, json, yaml], --output: [table, json, yaml],
+              --max: int, --revision: int, -l: selector, --selector: selector, -f: k8s_name, --filter: k8s_name}
+    subcommands:
+      list: {operands: none}
+      ls: {operands: none}
+      status: {operands: k8s_name, max_operands: 1}
+      history: {operands: k8s_name, max_operands: 1}
+      get:
+        operands: none
+        subcommands:
+          values: {operands: k8s_name, max_operands: 1}
+          manifest: {operands: k8s_name, max_operands: 1}
+          notes: {operands: k8s_name, max_operands: 1}
+  docker: &containers
+    options: {--format: text, -f: text, --filter: text, -n: int, --tail: 're:\d+|all', --since: date_text, --until: date_text}
+    flags: [-a, --all, -q, --quiet, --no-trunc, -s, --size, -t, --timestamps, --details, --no-stream, --digests]
+    subcommands:
+      ps: {operands: none}
+      logs: {operands: k8s_name, max_operands: 1}
+      inspect: {operands: k8s_name}
+      images: {operands: k8s_name, max_operands: 1}
+      stats: {operands: k8s_name, requires_any: [--no-stream]}
+      version: {operands: none}
+      info: {operands: none}
+  podman: *containers
+  crictl: *containers
+
+  # --- files ------------------------------------------------------------------------------
+  cat: {flags: [-n, -b, -s, -A, -E, -T, -v, --number, --show-all], operands: path}
+  zcat: {flags: [-f], operands: path}
+  head: {numeric_flag: true, flags: [-q, -v], options: {-n: 're:-?\d+[kKmM]?', -c: 're:-?\d+[kKmM]?', --lines: 're:-?\d+', --bytes: 're:-?\d+'}, operands: path}
+  tail: {numeric_flag: true, flags: [-q, -v], options: {-n: 're:[+-]?\d+[kKmM]?', -c: 're:[+-]?\d+[kKmM]?', --lines: 're:[+-]?\d+', --bytes: 're:[+-]?\d+'}, operands: path}
+  ls: {flags: [-l, -a, -A, -h, -t, -r, -S, -R, -d, -1, -i, -n, -F, --full-time, --human-readable], options: {--sort: [size, time, name, none, version]}, operands: path}
+  stat: {flags: [-L, -t, --terse], options: {-c: text, --format: text}, operands: path}
+  file: {flags: [-b, -L, -z, -i, --mime-type], operands: path}
+  wc: {flags: [-l, -c, -w, -m, -L], operands: path}
+  du: {flags: [-h, -s, -a, -c, -x, -k, -m, --apparent-size], options: {-d: int, --max-depth: int}, operands: path}
+  df: {flags: [-h, -i, -T, -k, -P, -l], operands: path}
+  tree: {flags: [-a, -d, -f, -h, -s, -p, -D], options: {-L: int, -P: text, -I: text}, operands: path}
+  readlink: {flags: [-f, -e, -m, -n], operands: path}
+  realpath: {flags: [-e, -m, -s], operands: path}
+  basename: {flags: [-a], options: {-s: text}, operands: text}
+  dirname: {operands: text}
+  md5sum: {flags: [-b, -t], operands: path}
+  sha256sum: {flags: [-b, -t], operands: path}
+  find:
+    single_dash_long: true
+    # operands: starting points first, then the expression (predicates are the flags/options below)
+    flags: [-L, -H, -P, -print, -print0, -ls, -empty, -xdev, -mount, -readable, -o, -or, -a, -and, -not, '!', '(', ')', -true, -false, -nouser, -nogroup, -daystart]
+    options: {-name: text, -iname: text, -path: text, -ipath: text, -wholename: text, -regex: text, -iregex: text,
+              -type: 're:[bcdpflsD](,[bcdpflsD])*', -xtype: 're:[bcdpflsD]', -maxdepth: int, -mindepth: int,
+              -mtime: 're:[+-]?\d+', -mmin: 're:[+-]?\d+', -ctime: 're:[+-]?\d+', -cmin: 're:[+-]?\d+',
+              -atime: 're:[+-]?\d+', -amin: 're:[+-]?\d+', -size: 're:[+-]?\d+[bckwMG]?', -newer: path,
+              -user: k8s_name, -group: k8s_name, -uid: int, -gid: int, -perm: 're:[-/]?[0-7ugoarwxst,+=-]{1,20}',
+              -links: 're:[+-]?\d+', -inum: int, -printf: text, -regextype: k8s_name}
+    operands: path
+
+  # --- text -------------------------------------------------------------------------------
+  grep: &grep
+    numeric_flag: false
+    flags: [-i, -v, -c, -n, -l, -L, -h, -H, -o, -q, -s, -w, -x, -E, -F, -G, -P, -r, -R, -a, -I, -z, -Z, -b,
+            --ignore-case, --invert-match, --count, --line-number, --files-with-matches, --only-matching,
+            --extended-regexp, --fixed-strings, --perl-regexp, --recursive, --no-filename, --with-filename,
+            --color=never, --color=always, --text, --null, --word-regexp, --line-regexp]
+    options: {-e: text, --regexp: text, -A: int, -B: int, -C: int, -m: int, --max-count: int,
+              --after-context: int, --before-context: int, --context: int, --include: text, --exclude: text,
+              --exclude-dir: text, --label: text}
+    pattern_first: true
+    operands: path
+  egrep: *grep
+  fgrep: *grep
+  zgrep: *grep
+  rg:
+    flags: [-i, -v, -c, -n, -l, -o, -q, -w, -x, -F, -S, -s, -N, -H, -I, -u, -uu, -z, --ignore-case, --smart-case,
+            --case-sensitive, --invert-match, --count, --line-number, --files-with-matches, --only-matching,
+            --fixed-strings, --word-regexp, --no-heading, --heading, --hidden, --no-ignore, --json, --stats,
+            --no-filename, --with-filename, --color=never, --search-zip, --files, --trim, --vimgrep]
+    options: {-e: text, --regexp: text, -A: int, -B: int, -C: int, -m: int, --max-count: int, -g: text,
+              --glob: text, --iglob: text, -t: k8s_name, --type: k8s_name, -T: k8s_name, --type-not: k8s_name,
+              --max-depth: int, -d: int, --max-filesize: 're:\d+[KMG]?', --sort: [path, modified, accessed, created, none],
+              --after-context: int, --before-context: int, --context: int}
+    pattern_first: true
+    operands: path
+  sort: {flags: [-n, -r, -u, -h, -k1, -f, -b, -M, -V, -g, -s, -c, --numeric-sort, --reverse, --unique, --human-numeric-sort, --stable],
+         options: {-k: 're:[0-9.,a-zA-Z]{1,20}', --key: 're:[0-9.,a-zA-Z]{1,20}', -t: 're:.{1,2}', --field-separator: 're:.{1,2}'},
+         operands: path}
+  uniq: {flags: [-c, -d, -u, -i, --count], options: {-f: int, -s: int, -w: int}, operands: path, max_operands: 1}
+  cut: {flags: [-s, --complement], options: {-d: 're:.{1,2}', -f: 're:[0-9,-]{1,64}', -c: 're:[0-9,-]{1,64}', -b: 're:[0-9,-]{1,64}', --delimiter: 're:.{1,2}', --fields: 're:[0-9,-]{1,64}'}, operands: path}
+  tr: {flags: [-d, -s, -c, -C], operands: text, max_operands: 2}
+  column: {flags: [-t, -n, -x], options: {-s: text, -o: text, -c: int}, operands: path}
+  jq:
+    flags: [-r, -c, -s, -S, -e, -j, -a, -M, -C, -n, --raw-output, --compact-output, --slurp, --sort-keys, --exit-status, --join-output, --ascii-output, --monochrome-output, --tab]
+    options: {--arg: text, --argjson: text, --indent: int}
+    option_arity: {--arg: 2, --argjson: 2}
+    operands: [jq_filter, path]
+  yq:
+    flags: [-r, -o=json, -o=yaml, -oj, -oy, -P, -C, -M, -e, -N, --no-doc, --prettyPrint, --exit-status, --unwrapScalar]
+    options: {-o: [json, yaml, props, csv, tsv, xml], --output-format: [json, yaml, props, csv, tsv, xml], -p: [json, yaml, xml, props, csv, tsv], --input-format: [json, yaml, xml, props, csv, tsv], -I: int, --indent: int}
+    operands: [yq_filter, path]
+  nl: {flags: [-b, -n], options: {-b: ['a', 't', 'n'], -w: int}, operands: path}
+  fold: {flags: [-s, -b], options: {-w: int}, operands: path}
+  rev: {operands: path}
+  base64: {flags: [-w0, -i, --ignore-garbage], options: {-w: int}, operands: path, max_operands: 1}
+  echo: {flags: [-n, -e, -E], raw_operands: true}
+  printf: {raw_operands: true}
+  'true': {operands: none}
+  'false': {operands: none}
+  test: {raw_operands: true}
+
+  # --- system -----------------------------------------------------------------------------
+  date: {flags: [-u, -R, --utc, -I, --iso-8601, --rfc-3339=seconds, --iso-8601=seconds], options: {-d: date_text, --date: date_text}, operands: 're:\+[A-Za-z0-9%:._ /-]{1,64}', max_operands: 1}
+  uptime: {flags: [-p, -s], operands: none}
+  free: {flags: [-h, -m, -g, -k, -b, -t, -w], operands: none}
+  ps: {flags: [-e, -f, -F, -A, -a, -x, -u, -l, -H, -L, -T, -w, -ww, aux, auxf, auxww, -ef, -eLf, axo, --forest, --no-headers],
+       options: {-o: text, -p: 're:[0-9,]{1,200}', --pid: 're:[0-9,]{1,200}', --sort: text, -C: k8s_name, -U: k8s_name, --ppid: int},
+       operands: none}
+  whoami: {operands: none}
+  id: {flags: [-u, -g, -G, -n], operands: k8s_name, max_operands: 1}
+  hostname: {flags: [-f, -i, -I, -s, -d, --fqdn, --short], operands: none}
+  uname: {flags: [-a, -r, -s, -n, -m, -v, -o, -p, -i], operands: none}
+  nproc: {flags: [--all], operands: none}
+  lscpu: {flags: [-e, -p, -J], operands: none}
+  lsblk: {flags: [-f, -a, -J, -l, -p, -b, -o], operands: none}
+  lsof: {flags: [-n, -P, -i, -l, -t], options: {-p: 're:[0-9,]{1,200}', -u: k8s_name, -c: k8s_name, '+D': path}, operands: path}
+  vmstat: {flags: [-s, -d, -w, -t, -a], options: {-S: ['k', 'K', 'm', 'M']}, operands: int, max_operands: 2}
+  iostat: {flags: [-x, -k, -m, -t, -z, -c, -d, -h], operands: int, max_operands: 2}
+  mpstat: {flags: [-u], options: {-P: 're:[0-9,]{1,64}|ALL'}, operands: int, max_operands: 2}
+  pidstat: {flags: [-u, -r, -d, -w, -t, -h], options: {-p: 're:[0-9,]{1,200}|ALL'}, operands: int, max_operands: 2}
+  ss: {flags: [-t, -u, -l, -n, -p, -a, -s, -e, -m, -o, -i, -x, -4, -6, -H, -tulpn, -tlnp, -tnp, -antp, -tan, -ltn, -s], operands: 're:[A-Za-z0-9.:()<>=!/-]{1,64}'}
+  netstat: {flags: [-t, -u, -l, -n, -p, -a, -s, -r, -i, -tulpn, -tlnp, -antp, -an, -rn], operands: none}
+  dmesg: {flags: [-T, -H, -x, -k, -u, -L, --ctime, --human, -t, --notime, -l], options: {--level: 're:[a-z,]{1,64}', -f: 're:[a-z,]{1,64}', --facility: 're:[a-z,]{1,64}', --since: date_text}, operands: none}
+  top: {flags: [-b, -c, -H, -i, -1], options: {-n: int, -d: 're:\d+(\.\d+)?', -p: 're:[0-9,]{1,200}', -o: 're:%?[A-Za-z]{1,10}', -w: int, -u: k8s_name}, requires_any: [-b], operands: none}
+
+  # --- services ---------------------------------------------------------------------------
+  systemctl:
+    flags: [--no-pager, -l, --full, --all, -a, --failed, --plain, --no-legend, --quiet, -q, --user, --system]
+    options: {-p: text, --property: text, -t: k8s_name, --type: k8s_name, --state: k8s_name, -n: int, --lines: int, -o: k8s_name, --output: k8s_name}
+    subcommands:
+      status: {operands: k8s_name}
+      is-active: {operands: k8s_name}
+      is-enabled: {operands: k8s_name}
+      is-failed: {operands: k8s_name}
+      list-units: {operands: k8s_name}
+      list-timers: {operands: k8s_name}
+      list-unit-files: {operands: k8s_name}
+      show: {operands: k8s_name}
+      cat: {operands: k8s_name}
+  journalctl:
+    flags: [--no-pager, -r, --reverse, -x, -k, --dmesg, -b, -q, --quiet, --utc, -a, --all, --no-hostname, --system, --user, --list-boots, -e]
+    options: {-u: k8s_name, --unit: k8s_name, -n: 're:\d+|all', --lines: 're:\d+|all', --since: date_text, -S: date_text,
+              --until: date_text, -U: date_text, -p: 're:[a-z0-9.]{1,32}', --priority: 're:[a-z0-9.]{1,32}',
+              -o: [short, short-iso, short-precise, short-unix, json, json-pretty, cat, verbose, export, with-unit],
+              --output: [short, short-iso, short-precise, short-unix, json, json-pretty, cat, verbose, export, with-unit],
+              -g: text, --grep: text, -t: k8s_name, --identifier: k8s_name, --boot: 're:-?\d+|[0-9a-f]{32}', _PID: int}
+    operands: 're:(?:_PID|_COMM|_SYSTEMD_UNIT|SYSLOG_IDENTIFIER|_HOSTNAME|PRIORITY)=[A-Za-z0-9._@-]{1,128}'
+  service: {operands: [k8s_name, [status]], max_operands: 2}
+
+  # --- network ----------------------------------------------------------------------------
+  dig:
+    plus_options: true
+    flags: [-4, -6]
+    options: {-t: 're:[A-Za-z]{1,10}', -p: int, -x: host}
+    operands: 're:@?[A-Za-z0-9._:-]{1,253}'
+  nslookup: {options: {-type: 're:[A-Za-z]{1,10}', -query: 're:[A-Za-z]{1,10}', -timeout: int, -port: int}, single_dash_long: true, operands: host, max_operands: 2}
+  host: {flags: [-a, -v, -4, -6], options: {-t: 're:[A-Za-z]{1,10}', -W: int}, operands: host, max_operands: 2}
+  ping: {flags: [-n, -q, -4, -6], options: {-c: int, -W: int, -w: int, -i: 're:\d+(\.\d+)?', -s: int}, requires_any: [-c], operands: host, max_operands: 1}
+  traceroute: {flags: [-n, -I, -T, -4, -6], options: {-m: int, -w: int, -q: int, -p: int}, operands: host, max_operands: 1}
+  tracepath: {flags: [-n, -b, -4, -6], options: {-m: int, -p: int}, operands: host, max_operands: 1}
+  mtr: {flags: [-r, --report, -n, -w, --report-wide, -b, -4, -6, -T, -u], options: {-c: int, --report-cycles: int}, requires_any: [-r, --report, -w, --report-wide], operands: host, max_operands: 1}
+  curl:
+    # GET/HEAD only, to allowlisted hosts (network.*), nothing read from or written to files.
+    flags: [-s, -S, -f, -I, -i, -v, -k, -4, -6, -G, --silent, --show-error, --fail, --fail-with-body, --head, --include,
+            --verbose, --insecure, --compressed, --http1.1, --http2, --no-progress-meter, --ipv4, --ipv6, --get]
+    options: {-w: no_at, --write-out: no_at, -H: no_at, --header: no_at, -m: 're:\d+(\.\d+)?', --max-time: 're:\d+(\.\d+)?',
+              --connect-timeout: 're:\d+(\.\d+)?', --retry: int, -X: [GET, HEAD], --request: [GET, HEAD], -A: no_at,
+              --user-agent: no_at}
+    operands: url
+  openssl:
+    single_dash_long: true
+    subcommands:
+      x509: {flags: [-noout, -text, -subject, -issuer, -dates, -enddate, -startdate, -serial, -fingerprint, -ext, -purpose, -pubkey, -modulus, -nameopt],
+             options: {-in: path, -inform: [PEM, DER, pem, der], -ext: text, -sha256: text}, operands: none}
+      s_client: {flags: [-showcerts, -brief, -tls1_2, -tls1_3, -no_ign_eof], options: {-connect: hostport, -servername: host, -verify_return_error: text}, operands: none}
+      verify: {flags: [-show_chain, -verbose], options: {-CAfile: path, -untrusted: path}, operands: path}
+      crl: {flags: [-noout, -text], options: {-in: path, -inform: [PEM, DER, pem, der]}, operands: none}
+  ip:
+    flags: [-4, -6, -s, -d, -j, -p, -br, -c, -o, -brief, -details, -stats, -json]
+    subcommands:
+      a: &ip_obj {operands: 're:show|list|dev|[A-Za-z0-9@._-]{1,32}', max_operands: 3}
+      addr: *ip_obj
+      address: *ip_obj
+      r: *ip_obj
+      route: *ip_obj
+      l: *ip_obj
+      link: *ip_obj
+      n: *ip_obj
+      neigh: *ip_obj
+
+  # --- git --------------------------------------------------------------------------------
+  git:
+    flags: [--no-pager]
+    options: {-C: path}
+    subcommands:
+      log: &git_hist
+        numeric_flag: true
+        flags: [--oneline, --stat, --shortstat, --numstat, -p, --patch, --graph, --decorate, --all, --name-only, --name-status,
+                --no-merges, --merges, --follow, --reverse, --first-parent, --no-color, --abbrev-commit, -s, --no-patch, --summary]
+        options: {-n: int, --max-count: int, --since: date_text, --after: date_text, --until: date_text, --before: date_text,
+                  --author: text, --grep: text, -S: text, -G: text, --format: text, --pretty: text, --date: k8s_name,
+                  -U: int, --unified: int, --skip: int}
+        operands: git_rev
+      show: *git_hist
+      diff:
+        flags: [--stat, --shortstat, --numstat, --name-only, --name-status, --cached, --staged, --no-color, --color=never, -w, --ignore-all-space, --summary]
+        options: {-U: int, --unified: int}
+        operands: git_rev
+      status: {flags: [-s, --short, -b, --branch, --porcelain, -uno], operands: path}
+      blame: {flags: [-w, -M, -C, -s, -e, --show-email], options: {-L: 're:[0-9,+-]{1,40}'}, operands: git_rev}
+      rev-parse: {flags: [--short, --abbrev-ref, --show-toplevel, --is-inside-work-tree, --verify], operands: git_rev}
+      describe: {flags: [--tags, --always, --long], operands: git_rev}
+      branch: {flags: [--list, -l, -a, -r, -v, -vv, --all, --remotes, --show-current], options: {--contains: git_rev, --merged: git_rev, --sort: text}, requires_any: [--list, -l, --show-current], operands: text}
+      tag: {flags: [--list, -l, -n], options: {--contains: git_rev, --sort: text, --points-at: git_rev}, requires_any: [--list, -l], operands: text}
+      ls-files: {flags: [-m, -o, -d, -s, --modified, --others, --deleted, --stage, --exclude-standard], operands: path}

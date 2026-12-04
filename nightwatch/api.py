@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 
+from .intake.webhooks import explode
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 
@@ -66,8 +67,11 @@ async def alerts(source: str, request: Request):
         raise HTTPException(422, 'body must be a JSON object')
     if len(source) > 64:
         raise HTTPException(422, 'source too long')
-    result = await nw(request).ingest(source, raw)
-    return asdict(result)
+    alerts = explode(source, raw)           # one webhook can carry many alerts, or only a resolution
+    if not alerts:
+        return {'ignored': True, 'alerts': 0}
+    results = [asdict(await nw(request).ingest(source, a)) for a in alerts]
+    return results[0] if len(results) == 1 else {'alerts': len(results), 'results': results}
 
 
 @app.get('/api/info')

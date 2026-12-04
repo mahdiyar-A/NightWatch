@@ -52,3 +52,18 @@ async def test_duplicate_burst_is_idempotent(client):
     await nw.wait_for_idle()
     assert await nw.db.fetchval("SELECT count(*) FROM alerts WHERE source_alert_id='same'") == 1
     assert await nw.db.fetchval("SELECT count(*) FROM incidents") == 1
+
+
+async def test_alertmanager_batch_and_resolution_over_http(client):
+    c, nw = client
+    batch = {"status": "firing", "alerts": [
+        {"status": "firing", "labels": {"alertname": "A", "service": "s1", "scenario": "oom_killed"}, "fingerprint": "f1",
+         "annotations": {"summary": "pods restarting"}},
+        {"status": "firing", "labels": {"alertname": "B", "service": "s2", "scenario": "bad_deploy"}, "fingerprint": "f2",
+         "annotations": {"summary": "5xx spike"}}]}
+    r = (await c.post("/alerts/alertmanager", json=batch)).json()
+    assert r["alerts"] == 2
+    await nw.wait_for_idle()
+    assert await nw.db.fetchval("SELECT count(*) FROM alerts") == 2
+    resolved = {"status": "resolved", "alerts": [{"status": "resolved", "labels": {"alertname": "A", "service": "s1"}}]}
+    assert (await c.post("/alerts/alertmanager", json=resolved)).json() == {"ignored": True, "alerts": 0}

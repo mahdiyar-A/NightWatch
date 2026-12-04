@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .intake.webhooks import explode
+from .telemetry import configure as configure_telemetry
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 
@@ -24,6 +25,7 @@ from .orchestrator import NightWatch
 @asynccontextmanager
 async def lifespan(app):
     settings = Settings.from_env()
+    configure_telemetry()      # no-op unless OTEL_EXPORTER_OTLP_ENDPOINT / NIGHTWATCH_OTEL_CONSOLE is set
     if not settings.database_url:
         from .devdb import ensure_dev_postgres
         url = ensure_dev_postgres()

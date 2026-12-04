@@ -12,6 +12,7 @@ from ..agents.contracts import AgentEnv
 from ..llm import Message
 from .findings import StoredFinding, load_findings, render_findings
 from .schema import SynthesisOutput
+from ..telemetry import traced
 
 SYNTHESIS_TIMEOUT_S = 180.0
 
@@ -59,6 +60,7 @@ def build_prompt(env: AgentEnv, incident_brief: str, findings: list[StoredFindin
     return user, len(text), reduced
 
 
+@traced("synthesis", attrs=lambda env, brief, wave: {"nightwatch.wave": wave, "nightwatch.run_id": env.run_id})
 async def synthesize(env: AgentEnv, incident_brief: str, wave: int) -> SynthesisResult:
     findings = await load_findings(env)
     user, chars, reduced = build_prompt(env, incident_brief, findings, wave)

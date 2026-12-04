@@ -15,6 +15,7 @@ from ..agents.contracts import AgentEnv
 from ..llm import Message
 from ..models import SubAgentInput, TriageDecision
 from .filters import GENERAL, FilterOutcome, filter_plan
+from ..telemetry import traced
 
 log = logging.getLogger("nightwatch.triage")
 
@@ -90,6 +91,8 @@ async def _fallback(env: AgentEnv, severity, services, reason: str) -> TriageDec
     return outcome.decision(f"fallback to single general: {reason[:200]}")
 
 
+@traced("triage", attrs=lambda env, *a, **k: {"nightwatch.run_id": env.run_id},
+        result_attrs=lambda d: {"nightwatch.mode": d.mode, "nightwatch.agents": len(d.inputs)})
 async def triage_incident(env: AgentEnv, incident_brief: str, severity: str | None,
                           services: list[str]) -> TriageDecision:
     """Return a valid, bounded first wave. Never raises (except task cancellation)."""

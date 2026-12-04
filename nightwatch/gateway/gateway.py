@@ -36,6 +36,7 @@ from ..safety.verdict import LAYER_MUTATION_GUARD, Verdict
 from ..util import args_hash
 from .cache import ToolCache, cache_key
 from .cap import OutputCapper
+from ..telemetry import traced
 
 log = logging.getLogger("nightwatch.gateway")
 
@@ -77,6 +78,9 @@ class Gateway:
     def available_capabilities(self) -> set[str]:
         return self.registry.available_capabilities()
 
+    @traced("tool.call", attrs=lambda self, ctx, tool, args: {"nightwatch.tool": tool, "nightwatch.agent": ctx.agent_id, "nightwatch.run_id": ctx.run_id},
+            result_attrs=lambda r: {"nightwatch.cached": r.cached, "nightwatch.refused": r.refused, "nightwatch.error": r.is_error,
+                                    "nightwatch.block_layer": (r.meta or {}).get("layer")})
     async def call(self, ctx: CallContext, tool: str, args: dict[str, Any]) -> ToolResult:
         started = datetime.now(timezone.utc)
         args = args if isinstance(args, dict) else {}

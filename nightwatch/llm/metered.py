@@ -1,6 +1,7 @@
 """Token accounting wrapper: counts what every model call in one run consumed."""
 from __future__ import annotations
 
+from ..telemetry import tracer
 from .base import LLM, LLMResponse, Usage
 
 
@@ -10,7 +11,12 @@ class MeteredLLM:
         self.usage = Usage()
 
     async def complete(self, **kw) -> LLMResponse:
-        r = await self.inner.complete(**kw)
+        with tracer().start_as_current_span("llm.call") as span:
+            span.set_attribute("nightwatch.purpose", kw.get("purpose") or "")
+            r = await self.inner.complete(**kw)
+            span.set_attribute("gen_ai.usage.input_tokens", r.usage.input_tokens)
+            span.set_attribute("gen_ai.usage.output_tokens", r.usage.output_tokens)
+            span.set_attribute("nightwatch.tool_calls", len(r.tool_calls))
         self.usage.add(r.usage)
         return r
 

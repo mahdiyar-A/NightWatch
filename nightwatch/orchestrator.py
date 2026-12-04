@@ -20,6 +20,7 @@ from .effects.fakes import FakeSlack, FakeIssues, FaultPlan
 from .gateway import Gateway
 from .intake import ingest_alert
 from .journal import Journal
+from .telemetry import tracer
 from .lab import load_scenario
 from .liveness import (EvidenceReplayGateway, InvestigationStopped, ProgressTracker,
                        mark_run_failed, request_continuation, run_watched, sweeper_loop)
@@ -111,6 +112,12 @@ class NightWatch:
         return run_id
 
     async def _run(self, run_id, incident_id, request, scenario_name):
+        with tracer().start_as_current_span('incident.run') as span:
+            span.set_attribute('nightwatch.run_id', run_id)
+            span.set_attribute('nightwatch.incident_id', incident_id)
+            await self._run_inner(run_id, incident_id, request, scenario_name)
+
+    async def _run_inner(self, run_id, incident_id, request, scenario_name):
         try:
             text = request.get('brief', '')
             payloads = await self.db.fetch('SELECT payload FROM alerts WHERE incident_id=$1', incident_id)

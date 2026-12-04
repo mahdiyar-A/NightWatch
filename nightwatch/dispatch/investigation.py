@@ -16,6 +16,7 @@ from ..agents.contracts import AgentEnv, FindingRef
 from ..models import SubAgentInput
 from ..synthesis import Report, StoredFinding, SynthesisOutput, build_report, load_findings, synthesize
 from ..triage import apply_plan_filters, triage_incident
+from ..telemetry import traced
 
 log = logging.getLogger("nightwatch.dispatch")
 
@@ -34,6 +35,7 @@ def _failed_ref(inp: SubAgentInput, wave: int, exc: BaseException) -> FindingRef
                       error_message=f"{type(exc).__name__}: {exc}"[:500])
 
 
+@traced("wave", attrs=lambda env, inputs, wave, *a, **k: {"nightwatch.wave": wave, "nightwatch.agents": len(inputs), "nightwatch.run_id": env.run_id})
 async def run_wave(env: AgentEnv, inputs: list[SubAgentInput], wave: int, incident_brief: str,
                    run_subagent: RunSubagent) -> list[FindingRef]:
     """Run one wave of investigators in parallel. One branch crashing never cancels its siblings."""
@@ -64,6 +66,8 @@ async def _partial_findings(env: AgentEnv, refs: list[FindingRef]) -> list[Store
         return [StoredFinding.from_ref(r) for r in refs]
 
 
+@traced("investigation", attrs=lambda env, *a, **k: {"nightwatch.run_id": env.run_id, "nightwatch.incident_id": env.incident_id},
+        result_attrs=lambda r: {"nightwatch.confidence": getattr(r, "confidence", None), "nightwatch.partial": getattr(r, "partial", None)})
 async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | None, services: list[str], *,
                             run_subagent: RunSubagent | None = None) -> Report:
     """Investigate one incident end to end and return a Report (never raises, except on task cancellation)."""

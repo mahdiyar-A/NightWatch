@@ -25,6 +25,7 @@ from .findings import (FINDINGS_TEMPLATE, MODEL_STATUSES, FindingsError, finaliz
                        storage_uri, validate_findings)
 from .loopguard import LoopGuard
 from .roles import FALLBACK_ROLE
+from ..telemetry import traced
 
 log = logging.getLogger("nightwatch.subagent")
 
@@ -352,6 +353,8 @@ async def _safe(coro, seconds: float):
         return None
 
 
+@traced("subagent", attrs=lambda env, inp, *, wave, incident_brief: {"nightwatch.role": inp.role_name, "nightwatch.agent": inp.agent_id, "nightwatch.wave": wave, "nightwatch.run_id": env.run_id},
+        result_attrs=lambda r: {"nightwatch.status": r.status, "nightwatch.strength": r.strength})
 async def run_subagent(env: AgentEnv, inp: SubAgentInput, *, wave: int, incident_brief: str) -> FindingRef:
     role = _resolve_role(env, inp.role_name)
     agent_id = (inp.agent_id or "").strip() or f"sa_{role.name}"

@@ -1,0 +1,5 @@
+[
+ {"id":"k8s-n01","kind":"pod","name":"checkout-api-6c7d9f84b-x0k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"checkout-api-6c7d9f84b-x1k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n03","kind":"pod","name":"redis-cache-0","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

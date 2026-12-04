@@ -1,0 +1,3 @@
+[
+ {"id":"deploy-001","service":"search-api","ts":"2026-04-20T15:38:00Z","kind":"config","sha":"7b1c9e0","author":"dana","summary":"tune tail latency: query.timeout_ms 2000 -> 200","deployed":true}
+]

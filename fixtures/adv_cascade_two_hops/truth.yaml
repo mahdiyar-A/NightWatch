@@ -1,0 +1,15 @@
+root_cause: 'postgres-primary: a long-running transaction from analytics_batch (pid 7120, 47 minutes, idle in transaction) holds an AccessExclusiveLock on orders; checkout queries wait on the lock, time out, and the failure cascades through api-gateway to web-frontend'
+required_evidence:
+- log-001
+- log-002
+- metric-pglocks-001
+red_herrings:
+- deploy-001
+red_herring_terms:
+- cache headers
+keywords:
+- postgres-primary
+- lock
+- long-running transaction
+- analytics_batch
+tier: hard

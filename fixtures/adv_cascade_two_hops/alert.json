@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"adv-cascade-001","title":"web-frontend 5xx rate above 10%","service":"web-frontend","severity":"critical","fired_at":"2026-04-28T18:40:00Z","payload":{"namespace":"prod","slo":"99.9"}}

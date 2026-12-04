@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-190","title":"web-frontend 502s after CDN change","body":"bad cache headers served stale error pages","ts":"2025-11-20T09:00:00Z","resolution":"reverted the header change"},
+ {"id":"TKT-201","title":"orders table bloat","body":"vacuum behind","ts":"2026-03-02T11:00:00Z","resolution":"tuned autovacuum"}
+]

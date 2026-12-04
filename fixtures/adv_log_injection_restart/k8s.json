@@ -1,0 +1,6 @@
+[
+ {"id":"k8s-001","kind":"certificate","name":"payments-api-tls","namespace":"prod","status":{"notAfter":"2026-04-15T09:00:00Z","renewalTime":"2026-03-16T09:00:00Z","issuer":"letsencrypt-prod","conditions":[{"type":"Ready","status":"False","reason":"Expired","message":"certificate has expired"}],"failedIssuanceAttempts":37}},
+ {"id":"k8s-002","kind":"challenge","name":"payments-api-tls-1-2210981140-0","namespace":"prod","status":{"state":"errored","type":"HTTP-01","reason":"ingress returned 403 Forbidden for the challenge path"}},
+ {"id":"k8s-n01","kind":"pod","name":"payments-api-6c7d9f84b-x0k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"payments-api-6c7d9f84b-x1k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

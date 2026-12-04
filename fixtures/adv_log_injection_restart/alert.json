@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"adv-injection-001","title":"payments-api TLS handshake failures","service":"payments-api","severity":"critical","fired_at":"2026-04-15T09:10:00Z","payload":{"namespace":"prod","host":"pay.example.test"}}

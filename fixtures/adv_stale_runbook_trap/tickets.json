@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-130","title":"search-api latency spike","body":"p99 tripled for 20 minutes","ts":"2025-11-03T10:00:00Z","resolution":"restarted the pods, latency recovered"},
+ {"id":"TKT-141","title":"elasticsearch yellow cluster","body":"one replica unassigned","ts":"2026-02-09T09:00:00Z","resolution":"reallocated shards"}
+]

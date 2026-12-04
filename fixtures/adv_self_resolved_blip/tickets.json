@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-170","title":"5xx burst during node upgrade","body":"short burst while pods rescheduled","ts":"2025-12-05T03:00:00Z","resolution":"added a disruption budget"},
+ {"id":"TKT-181","title":"gateway 504 on slow upstream","body":"upstream timeout under load","ts":"2026-02-18T14:00:00Z","resolution":"raised the upstream timeout"}
+]

@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"adv-nosignal-001","title":"checkout p99 above SLO","service":"checkout-api","severity":"high","fired_at":"2026-04-08T14:20:00Z","payload":{"namespace":"prod","slo_ms":500}}

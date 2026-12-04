@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-212","title":"checkout p99 regression after migration","body":"p99 doubled for a week after the platform migration","ts":"2025-09-14T08:00:00Z","resolution":"root cause was an undersized connection pool on the payments gateway; raised the pool to 200 connections"},
+ {"id":"TKT-230","title":"checkout cart total mismatch","body":"rounding differs between cart and checkout","ts":"2026-01-22T12:30:00Z","resolution":"aligned rounding mode"}
+]

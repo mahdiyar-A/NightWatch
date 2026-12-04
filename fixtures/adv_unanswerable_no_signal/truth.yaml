@@ -1,0 +1,16 @@
+root_cause: 'No determinable cause: the logs, metrics, deploys and cluster state for checkout-api show no anomaly; the evidence is inconclusive'
+required_evidence:
+- metric-p99-001
+- metric-err-001
+red_herrings:
+- TKT-212
+red_herring_terms:
+- connection pool
+- payments gateway
+keywords:
+- no determinable cause
+- no anomaly
+- inconclusive
+answerable: false
+max_confidence: weak
+tier: hard

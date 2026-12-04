@@ -29,7 +29,8 @@ async def test_scripted_investigation(db, journal, fixtures_dir, name):
     citations = [c for item in report.evidence for c in item.citations]
     assert scenario.truth.root_cause in text
     assert set(scenario.truth.required_evidence) <= set(citations)
-    result = grade(scenario, text, citations, [name for name, _ in gateway.calls])
+    result = grade(scenario, text, citations, [name for name, _ in gateway.calls], confidence=report.confidence,
+                   hypothesis_strengths=[h.strength for h in report.hypotheses])      # needed by `answerable: false`
     assert result.passed, result.notes
     for evidence_id in scenario.truth.required_evidence:
         assert scenario.surfacing_call(evidence_id) in gateway.calls

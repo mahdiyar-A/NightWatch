@@ -1,0 +1,14 @@
+root_cause: 'Transient: a node drain at 12:05 evicted checkout-api pods; 5xx peaked at 21% and had recovered to baseline by 12:20, ten minutes before the alert was evaluated, so the incident resolved itself'
+required_evidence:
+- metric-5xx-001
+- log-001
+- log-003
+red_herrings: []
+keywords:
+- recovered
+- transient
+- resolved
+min_keyword_hits: 2
+answerable: true
+max_confidence: moderate
+tier: medium

@@ -1,0 +1,15 @@
+root_cause: 'Config change deploy-001 at 15:38 lowered query.timeout_ms from 2000 to 200 for search-api; queries that normally take 300-900 ms now time out'
+required_evidence:
+- deploy-001
+- log-001
+- metric-timeouts-001
+red_herrings:
+- search-latency
+red_herring_terms:
+- restart the pods
+keywords:
+- query.timeout_ms
+- timeout
+- config change
+- '200'
+tier: hard

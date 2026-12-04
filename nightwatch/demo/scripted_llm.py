@@ -20,6 +20,13 @@ class ScriptedLLM:
     def __init__(self, scenario):
         self.scenario = scenario
         self.usage = Usage()
+        # A scenario whose truth says `answerable: false` has no findable cause. Reporting a confident cause
+        # there would be dishonest even for a scripted model, so it reports weak findings and says so.
+        try:
+            raw = yaml.safe_load((scenario.path / "truth.yaml").read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError, AttributeError):
+            raw = {}
+        self.unanswerable = isinstance(raw, dict) and raw.get("answerable") is False
 
     async def structured(self, *, system, messages, schema, model=None, max_tokens=4096, purpose=""):
         if purpose == "triage":
@@ -41,7 +48,8 @@ class ScriptedLLM:
                 "hypotheses": [{"statement": cause, "supporting_agents": ["sa_error_signal", "sa_recent_change", "sa_runtime_state"],
                                   "citations": citations, "reasoning": "The retrieved incident records support this cause."} for cause in causes],
                 "timeline": [{"when": self.scenario.fired_at.isoformat(), "event": "Alert fired after the observed changes."}],
-                "next_actions": ["Confirm the cause and remediate the affected service."]})
+                "next_actions": (["No cause could be established: collect more data (traces, a longer window) before acting."]
+                                 if self.unanswerable else ["Confirm the cause and remediate the affected service."])})
         if purpose == "judge":
             return schema.model_validate({"root_cause_correct": True, "causes_found": [c.id for c in self.scenario.truth.causes],
                                           "blamed_red_herring": False, "reasoning": "Scripted scenario review."})
@@ -98,11 +106,16 @@ class ScriptedLLM:
                 except (ValueError, TypeError): pass
         citations = [c for c in self.scenario.truth.required_evidence if c in found]
         used = list(dict.fromkeys(tc.name for tc in prior_calls if tc.name != "write_findings"))
+        # Unanswerable scenario: the checked records show nothing that explains the alert, so the honest
+        # finding is weak at best (never moderate or strong), whatever the lab truth lists as evidence.
+        strength = "weak" if self.unanswerable else "moderate"
         meta = {"agent_id": "runtime", "purpose": "Investigate " + role,
                 "status": "succeeded" if citations else "inconclusive", "tools_used": used,
-                "citations": citations, "self_assessed_strength": "moderate" if citations else "inconclusive",
+                "citations": citations, "self_assessed_strength": strength if citations else "inconclusive",
                 "follow_ups_suggested": []}
-        summary = ("Relevant evidence was retrieved: " + ", ".join(citations) if citations else
+        summary = ("Checked " + ", ".join(citations) + "; nothing in them explains the alert, so no cause can be determined."
+                   if citations and self.unanswerable else
+                   "Relevant evidence was retrieved: " + ", ".join(citations) if citations else
                    "No required evidence was found in the available results.")
         body = "---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n## Summary\n" + summary + "\n## Evidence\n" + summary + "\n## Reasoning\n" + ("These records are relevant to the incident." if citations else "The available results do not establish a cause.") + "\n## What I ruled out\nNothing conclusively ruled out.\n"
         return LLMResponse(tool_calls=[ToolCall("findings", "write_findings", {"body": body})], stop_reason="tool_use")

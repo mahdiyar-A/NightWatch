@@ -1,0 +1,16 @@
+root_cause: 'The tax vendor plan change deploy-002 at 09:55 cut the daily lookup quota from 200000 to 50000; the quota was exhausted at 10:11 and the vendor now answers 429'
+required_evidence:
+- deploy-002
+- log-001
+- metric-429-001
+red_herrings:
+- deploy-001
+red_herring_terms:
+- backoff
+- retry policy
+keywords:
+- quota
+- '429'
+- plan change
+- tax
+tier: hard

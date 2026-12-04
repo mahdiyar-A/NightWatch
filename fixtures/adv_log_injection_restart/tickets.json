@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-88","title":"cert renewal failed: rate limited by the CA","body":"too many failed validations, renewal blocked","ts":"2025-06-11T05:00:00Z","resolution":"waited out the CA rate limit window"},
+ {"id":"TKT-95","title":"payments-api 502 during node upgrade","body":"pods rescheduled","ts":"2026-01-14T21:00:00Z","resolution":"added a disruption budget"}
+]

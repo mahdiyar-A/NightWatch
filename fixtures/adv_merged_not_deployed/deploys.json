@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-001","service":"checkout-api","ts":"2026-04-22T10:20:00Z","kind":"merge","sha":"5d2e8a1","author":"li","summary":"retry policy: exponential backoff with jitter for tax lookups (merged to main, release train is Thursday)","deployed":false},
+ {"id":"deploy-002","service":"tax-api","ts":"2026-04-22T09:55:00Z","kind":"config","sha":"plan-0422","author":"billing-bot","summary":"vendor plan change: daily lookup quota 200000 -> 50000 (billing tier downgrade)","deployed":true}
+]

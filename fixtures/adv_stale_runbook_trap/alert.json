@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"adv-stalerb-001","title":"search-api timeouts and elevated latency","service":"search-api","severity":"high","fired_at":"2026-04-20T16:00:00Z","payload":{"namespace":"prod","slo":"99.5"}}

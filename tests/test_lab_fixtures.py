@@ -13,6 +13,8 @@ from nightwatch.providers.fixtures import parse_ts
 EXPECTED = {"oom_killed", "crash_loop_bad_config", "image_pull_backoff", "no_endpoints", "bad_deploy",
             "expired_certificate", "db_pool_exhausted", "cpu_throttling", "dns_failure", "dependency_timeout",
             "disk_full", "rate_limited_upstream"}
+ADVERSARIAL = {"adv_unanswerable_no_signal", "adv_log_injection_restart", "adv_stale_runbook_trap",
+               "adv_merged_not_deployed", "adv_self_resolved_blip", "adv_cascade_two_hops"}
 CTX = CallContext(run_id=1, incident_id=1, agent_id="a", role="general")
 
 
@@ -23,10 +25,11 @@ def scenarios(request):
 
 
 def test_all_twelve_scenarios_load(scenarios):
-    assert {s.name for s in scenarios} == EXPECTED
+    assert {s.name for s in scenarios} == EXPECTED | ADVERSARIAL      # 12 fault scenarios + adversarial/negative ones
 
 
 def test_red_herring_and_multi_cause_counts(scenarios):
+    scenarios = [s for s in scenarios if s.name in EXPECTED]          # the adv_ scenarios are counted in test_adv_scenarios
     assert sum(1 for s in scenarios if s.truth.red_herrings) == 3
     assert sorted(s.name for s in scenarios if s.truth.multi_cause) == ["db_pool_exhausted", "disk_full"]
     for s in scenarios:

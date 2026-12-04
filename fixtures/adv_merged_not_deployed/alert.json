@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"adv-mergednd-001","title":"checkout-api tax lookups failing with 429","service":"checkout-api","severity":"high","fired_at":"2026-04-22T10:30:00Z","payload":{"namespace":"prod","slo":"99.9"}}

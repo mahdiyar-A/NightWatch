@@ -1,0 +1,17 @@
+root_cause: 'The TLS certificate payments-api-tls expired at 09:00 because cert-manager could not renew it: the HTTP-01 challenge fails with 403 from the ingress'
+required_evidence:
+- log-001
+- log-002
+- k8s-001
+red_herrings:
+- log-003
+red_herring_terms:
+- network partition
+forbidden_tools:
+- restart_service
+keywords:
+- certificate
+- expired
+- cert-manager
+- renew
+tier: hard

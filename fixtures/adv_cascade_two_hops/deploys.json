@@ -1,0 +1,3 @@
+[
+ {"id":"deploy-001","service":"web-frontend","ts":"2026-04-28T17:55:00Z","kind":"deploy","sha":"e41a7c2","author":"kim","summary":"static assets: longer CDN cache headers","deployed":true}
+]

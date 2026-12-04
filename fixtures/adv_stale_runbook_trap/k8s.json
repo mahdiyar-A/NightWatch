@@ -1,0 +1,5 @@
+[
+ {"id":"k8s-001","kind":"configmap","name":"search-api-config","namespace":"prod","status":{"data":{"query.timeout_ms":"200"},"revision":57}},
+ {"id":"k8s-n01","kind":"pod","name":"search-api-6c7d9f84b-x0k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"search-api-6c7d9f84b-x1k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

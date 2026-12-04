@@ -1,0 +1,5 @@
+[
+ {"id":"k8s-001","kind":"pod","name":"checkout-api-6c7d9f84b-h2t9v","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true,"startedAt":"2026-04-25T12:06:10Z"}},
+ {"id":"k8s-n01","kind":"pod","name":"api-gateway-6c7d9f84b-x0k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"api-gateway-6c7d9f84b-x1k2p","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

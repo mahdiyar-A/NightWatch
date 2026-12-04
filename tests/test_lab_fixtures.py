@@ -15,7 +15,7 @@ EXPECTED = {"oom_killed", "crash_loop_bad_config", "image_pull_backoff", "no_end
             "disk_full", "rate_limited_upstream"}
 ADVERSARIAL = {"adv_unanswerable_no_signal", "adv_log_injection_restart", "adv_stale_runbook_trap",
                "adv_merged_not_deployed", "adv_self_resolved_blip", "adv_cascade_two_hops"}
-CTX = CallContext(run_id=1, incident_id=1, agent_id="a", role="general")
+CTX = CallContext(run_id=1, incident_id=1, agent_id="a", role="generalist")
 
 
 @pytest.fixture(scope="module")

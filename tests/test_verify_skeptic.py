@@ -17,8 +17,8 @@ from nightwatch.synthesis import HypothesisDraft, StoredFinding, SynthesisOutput
 from nightwatch.synthesis.report import confidence_rank
 from nightwatch.verify import Verification, verify
 
-FINDINGS = [StoredFinding("sa_chg", "recent_change", 0, "succeeded", "strong", "p", ["deploy-001", "k8s-001"]),
-            StoredFinding("sa_rt", "runtime_state", 0, "succeeded", "moderate", "p", ["k8s-001", "log-002"])]
+FINDINGS = [StoredFinding("sa_chg", "change_analyst", 0, "succeeded", "strong", "p", ["deploy-001", "k8s-001"]),
+            StoredFinding("sa_rt", "state_inspector", 0, "succeeded", "moderate", "p", ["k8s-001", "log-002"])]
 DECISION = SynthesisOutput(summary="s", hypotheses=[HypothesisDraft(
     statement="Deploy a1b2c3d (cart cache v2) raised memory use", supporting_agents=["sa_chg"],
     citations=["deploy-001", "k8s-001"], reasoning="PRIVATE-INVESTIGATOR-REASONING")])
@@ -129,7 +129,7 @@ async def test_off_low_severity_and_weak_reports_are_not_verified(make_env):
     llm = FakeLLM()
     assert (await run_verify(make(llm, mode="off")))[1] is None
     assert (await run_verify(make(llm), severity="low"))[1] is None
-    weak = build_report([StoredFinding("sa_chg", "recent_change", 0, "succeeded", "weak", "p", ["deploy-001"])], DECISION)
+    weak = build_report([StoredFinding("sa_chg", "change_analyst", 0, "succeeded", "weak", "p", ["deploy-001"])], DECISION)
     assert (await run_verify(make(llm), report=weak))[1] is None
     assert llm.calls == []
 
@@ -183,7 +183,7 @@ async def test_dispatcher_runs_verification_after_the_last_wave(make_env, db):
 
     def respond(req):
         if req.purpose == "triage":
-            return TriageDecision(mode="single", inputs=[SubAgentInput(agent_id="sa_e", role_name="error_signal",
+            return TriageDecision(mode="single", inputs=[SubAgentInput(agent_id="sa_e", role_name="signal_analyst",
                                                                        purpose="errors")], rationale="r")
         if req.purpose == "synthesis":
             return decision(("Deploy a1b2c3d regressed checkout", ["sa_e"], ["deploy-001"]))

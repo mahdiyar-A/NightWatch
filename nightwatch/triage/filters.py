@@ -5,12 +5,12 @@ property-tested exhaustively. It returns the bounded, valid plan plus one `Filte
 recording exactly what that step dropped; the caller journals those steps.
 
 Order (fixed):
-  1 drop unknown roles          (registry unreadable -> `general` alone)
+  1 drop unknown roles          (registry unreadable -> `generalist` alone)
   2 rename duplicate/missing ids (`sa_dup_N`, collision-free, also vs. earlier waves)
-  3 per-role caps               (`general` <= general_cap, order-preserving)
+  3 per-role caps               (`generalist` <= generalist_cap, order-preserving)
   4 cap the wave                (max_subagents_per_wave, optionally tighter for follow-ups)
   5 low/info severity -> single unless several services are named
-  6 empty plan -> one `general`
+  6 empty plan -> one `generalist`
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from typing import Any, Iterable
 from ..config import Settings
 from ..models import SubAgentInput, TriageDecision
 
-GENERAL = "general"
+GENERALIST = "generalist"
 LOW_SEVERITIES = frozenset({"low", "info"})
 MAX_ID_LEN = 64
 MAX_PURPOSE_LEN = 1000
@@ -45,7 +45,7 @@ class FilterStep:
 class FilterOutcome:
     inputs: list[SubAgentInput]
     steps: list[FilterStep]
-    fallback: str | None = None      # why the whole model plan was replaced by `general`, if it was
+    fallback: str | None = None      # why the whole model plan was replaced by `generalist`, if it was
 
     def decision(self, rationale: str = "") -> TriageDecision:
         return TriageDecision(mode="single" if len(self.inputs) == 1 else "fanout",
@@ -104,10 +104,10 @@ def filter_plan(
     reserved = {x for x in reserved_ids if isinstance(x, str)}
 
     # 1. unknown roles. A registry we cannot read gives no basis to trust any proposed role, so the
-    #    only safe plan is `general` alone (fail toward the broadest, always-present investigator).
+    #    only safe plan is `generalist` alone (fail toward the broadest, always-present investigator).
     if allowed_roles is None:
         steps.append(FilterStep("drop_unknown_roles", len(plan), 0, [_brief(i) for i in plan],
-                                "role registry unreadable: general alone"))
+                                "role registry unreadable: generalist alone"))
         plan, fallback = [], "registry_unreadable"
     else:
         kept: list[SubAgentInput] = []
@@ -120,10 +120,10 @@ def filter_plan(
                 kept.append(i.model_copy(update={"role_name": role}))
         note = ""
         # A multi-role plan that is mostly hallucination is not trustworthy enough to act on: one
-        # surviving role out of several proposed -> fall back to a single `general` investigator.
+        # surviving role out of several proposed -> fall back to a single `generalist` investigator.
         if len(plan) >= 2 and len(kept) <= 1 and empty_fallback:
             dropped.extend({**_brief(i), "reason": "only_one_usable_role"} for i in kept)
-            kept, fallback, note = [], "one_usable_role", "plan mostly invalid: falling back to general"
+            kept, fallback, note = [], "one_usable_role", "plan mostly invalid: falling back to generalist"
         steps.append(FilterStep("drop_unknown_roles", len(plan), len(kept), dropped, note))
         plan = kept
 
@@ -154,13 +154,13 @@ def filter_plan(
     plan = out
     steps.append(FilterStep("rename_duplicate_ids", len(plan), len(plan), [], f"renamed: {renamed}" if renamed else ""))
 
-    # 3. per-role caps (only `general` is capped: it is the unscoped, most expensive role).
-    seen_general, kept, dropped = 0, [], []
+    # 3. per-role caps (only `generalist` is capped: it is the unscoped, most expensive role).
+    seen_generalist, kept, dropped = 0, [], []
     for i in plan:
-        if i.role_name == GENERAL:
-            seen_general += 1
-            if seen_general > settings.general_cap:
-                dropped.append({**_brief(i), "reason": "general_cap"})
+        if i.role_name == GENERALIST:
+            seen_generalist += 1
+            if seen_generalist > settings.generalist_cap:
+                dropped.append({**_brief(i), "reason": "generalist_cap"})
                 continue
         kept.append(i)
     steps.append(FilterStep("role_caps", len(plan), len(kept), dropped))
@@ -180,14 +180,14 @@ def filter_plan(
     else:
         steps.append(FilterStep("severity_single", len(plan), len(plan), [], f"severity={severity}"))
 
-    # 6. empty plan -> one `general` (initial triage only; an empty follow-up list simply ends research).
+    # 6. empty plan -> one `generalist` (initial triage only; an empty follow-up list simply ends research).
     if not plan and empty_fallback:
         fallback = fallback or "empty_plan"
-        gid = _fresh_id(used, counter) if "sa_general" in used else "sa_general"
+        gid = _fresh_id(used, counter) if "sa_generalist" in used else "sa_generalist"
         used.add(gid)
-        plan = [SubAgentInput(agent_id=gid, role_name=GENERAL,
+        plan = [SubAgentInput(agent_id=gid, role_name=GENERALIST,
                               purpose="Broad first-pass investigation of the incident across all available evidence.")]
-        steps.append(FilterStep("empty_plan_general", 0, 1, [], f"fallback={fallback}"))
+        steps.append(FilterStep("empty_plan_generalist", 0, 1, [], f"fallback={fallback}"))
     else:
-        steps.append(FilterStep("empty_plan_general", len(plan), len(plan)))
+        steps.append(FilterStep("empty_plan_generalist", len(plan), len(plan)))
     return FilterOutcome(plan, steps, fallback)

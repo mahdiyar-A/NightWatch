@@ -12,7 +12,7 @@ from nightwatch.lab.wire import build_wire_registry
 from nightwatch.lab.wire_server import SECRET_BODY
 from nightwatch.providers.base import CallContext
 
-CTX = CallContext(run_id=1, incident_id=1, agent_id="a", role="general")
+CTX = CallContext(run_id=1, incident_id=1, agent_id="a", role="generalist")
 
 
 @pytest.mark.parametrize("scenario", ["expired_certificate", "image_pull_backoff"])    # both fixtures hold secret records

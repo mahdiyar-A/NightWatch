@@ -1,7 +1,7 @@
 """Role registry: investigator roles are markdown files with YAML frontmatter (nightwatch/roles/*.md).
 
 A bad file is skipped with a warning and never takes the registry down: one typo in one role must not
-leave the system with no investigators (fail open for roles; the triage layer falls back to `general`).
+leave the system with no investigators (fail open for roles; the triage layer falls back to `generalist`).
 """
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ from .contracts import Role
 
 log = logging.getLogger("nightwatch.roles")
 
-REQUIRED_ROLE_KEYS = ("name", "description", "tools", "max_turns", "max_seconds", "rca_priority")
+REQUIRED_ROLE_KEYS = ("name", "description", "tools", "max_turns", "max_seconds", "rank")
 ROLES_DIR = Path(__file__).resolve().parent.parent / "roles"
 MAX_TURNS_CEILING = 100
 MAX_SECONDS_CEILING = 3600
-FALLBACK_ROLE = "general"
+FALLBACK_ROLE = "generalist"
 
 
 def _pos_int(value: Any) -> int | None:
@@ -48,15 +48,15 @@ def parse_role(text: str, source: str = "<role>") -> Role:
     tools = meta["tools"]
     if not isinstance(tools, list) or not all(isinstance(t, str) and t.strip() for t in tools):
         raise ValueError("tools must be a list of capability tags")
-    turns, secs, prio = _pos_int(meta["max_turns"]), _pos_int(meta["max_seconds"]), meta["rca_priority"]
+    turns, secs, prio = _pos_int(meta["max_turns"]), _pos_int(meta["max_seconds"]), meta["rank"]
     if turns is None or secs is None:
         raise ValueError("max_turns and max_seconds must be positive integers")
     if not isinstance(prio, int) or isinstance(prio, bool):
-        raise ValueError("rca_priority must be an integer")
+        raise ValueError("rank must be an integer")
     model = meta.get("model")
     return Role(name=name.strip(), description=str(meta["description"]).strip(),
                 tools=tuple(t.strip() for t in tools), max_turns=min(turns, MAX_TURNS_CEILING),
-                max_seconds=min(secs, MAX_SECONDS_CEILING), rca_priority=prio, body=body.strip(),
+                max_seconds=min(secs, MAX_SECONDS_CEILING), rank=prio, body=body.strip(),
                 model=model.strip() if isinstance(model, str) and model.strip() else None)
 
 
@@ -96,15 +96,15 @@ class FileRoleRegistry:
         return set(self._roles)
 
     def list_available_roles(self, available_capabilities: set[str]) -> list[Role]:
-        """Roles whose tags are ALL available, ordered by rca_priority then name.
-        `general` is the universal fallback of triage, so it is offered whenever it has at least one
+        """Roles whose tags are ALL available, ordered by rank then name.
+        `generalist` is the universal fallback of triage, so it is offered whenever it has at least one
         usable tag: the runner intersects its tags with what exists and it degrades gracefully."""
         out = []
         for r in self._roles.values():
             tags = set(r.tools)
             if tags <= available_capabilities or (r.name == FALLBACK_ROLE and tags & available_capabilities):
                 out.append(r)
-        return sorted(out, key=lambda r: (r.rca_priority, r.name))
+        return sorted(out, key=lambda r: (r.rank, r.name))
 
 
 def default_registry() -> FileRoleRegistry:

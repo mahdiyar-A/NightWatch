@@ -204,3 +204,14 @@ CREATE TABLE IF NOT EXISTS incident_memory (
 );
 CREATE INDEX IF NOT EXISTS incident_memory_tsv_idx ON incident_memory USING gin (tsv);
 CREATE INDEX IF NOT EXISTS incident_memory_org_idx ON incident_memory (org, status);
+
+-- Investigator role names: rewrite rows stored under the earlier names (idempotent; no-op once migrated).
+UPDATE findings SET role = CASE role
+        WHEN 'error_signal'   THEN 'signal_analyst'
+        WHEN 'recent_change'  THEN 'change_analyst'
+        WHEN 'runtime_state'  THEN 'state_inspector'
+        WHEN 'runbook_lookup' THEN 'runbook_reader'
+        WHEN 'ticket_history' THEN 'history_reader'
+        WHEN 'general'        THEN 'generalist'
+    END
+ WHERE role IN ('error_signal', 'recent_change', 'runtime_state', 'runbook_lookup', 'ticket_history', 'general');

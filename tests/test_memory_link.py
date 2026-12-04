@@ -99,7 +99,7 @@ async def test_orchestrated_run_stores_a_candidate_note_and_the_second_run_can_s
     await nw.wait_for_idle()
     row = await db.fetchrow("SELECT status, root_cause, trust FROM incident_memory WHERE incident_id=$1", first.incident_id)
     assert row is not None and row["status"] == "candidate" and row["root_cause"]
-    assert "history" in nw.roles.get("ticket_history").tools
+    assert "history" in nw.roles.get("history_reader").tools
     # the note is reachable through the same registry the orchestrator builds, and never short-circuits anything:
     from nightwatch.adapters.registry import build_registry_from_env
     from nightwatch.memory import MemoryProvider

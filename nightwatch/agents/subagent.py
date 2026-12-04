@@ -339,7 +339,7 @@ def _resolve_role(env: AgentEnv, name: str | None) -> Role:
         s = env.settings
         role = Role(FALLBACK_ROLE, "built-in fallback investigator", tuple(sorted(env.gateway.available_capabilities())),
                     s.role_max_turns_default, s.role_max_seconds_default, 99,
-                    "# Role: general investigator\nInvestigate the incident with the tools you have. You must NOT "
+                    "# Role: generalist\nInvestigate the incident with the tools you have. You must NOT "
                     "change anything. Cite record ids from tool results. Strength: strong|moderate|weak|inconclusive.")
     return role
 

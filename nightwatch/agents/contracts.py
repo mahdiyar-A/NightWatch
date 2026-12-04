@@ -24,7 +24,7 @@ class Role:
     tools: tuple[str, ...]            # capability tags this role needs/uses
     max_turns: int
     max_seconds: int
-    rca_priority: int
+    rank: int
     body: str                         # markdown prompt body (frontmatter stripped)
     model: str | None = None
 

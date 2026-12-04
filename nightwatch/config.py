@@ -77,7 +77,7 @@ class Settings:
 
     # --- triage / dispatch (P3) ---
     max_subagents_per_wave: int = 6
-    general_cap: int = 3
+    generalist_cap: int = 3
 
     # --- investigators (P4) ---
     role_max_seconds_default: int = 600
@@ -156,7 +156,7 @@ class Settings:
             stale_dispatch_s=env_int("STALE_DISPATCH_S", d.stale_dispatch_s, 60, 86_400),
             stale_running_s=env_int("STALE_RUNNING_S", d.stale_running_s, 600, 86_400),
             max_subagents_per_wave=env_int("MAX_SUBAGENTS_PER_WAVE", d.max_subagents_per_wave, 1, 12),
-            general_cap=env_int("GENERAL_CAP", d.general_cap, 1, 6),
+            generalist_cap=env_int("GENERALIST_CAP", d.generalist_cap, 1, 6),
             role_max_seconds_default=env_int("ROLE_MAX_SECONDS", d.role_max_seconds_default, 5, 3600),
             role_max_turns_default=env_int("ROLE_MAX_TURNS", d.role_max_turns_default, 2, 100),
             findings_corrections=env_int("FINDINGS_CORRECTIONS", d.findings_corrections, 0, 5),

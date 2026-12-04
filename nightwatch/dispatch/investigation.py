@@ -34,7 +34,7 @@ def _default_run_subagent() -> RunSubagent:
 
 def _failed_ref(inp: SubAgentInput, wave: int, exc: BaseException) -> FindingRef:
     """run_subagent promises never to raise; if it does anyway, the branch still shows up as a failed one."""
-    return FindingRef(agent_id=inp.agent_id or "unknown", role=inp.role_name or "general", wave=wave,
+    return FindingRef(agent_id=inp.agent_id or "unknown", role=inp.role_name or "generalist", wave=wave,
                       status="failed", strength="inconclusive", storage_uri=None,
                       error_message=f"{type(exc).__name__}: {exc}"[:500])
 
@@ -136,7 +136,7 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
                 break
             # Follow-ups pass through the SAME filters as the first plan (unknown roles, duplicate ids,
             # caps, severity), with the follow-up cap on top. An empty result ends research: we do not
-            # invent a `general` follow-up the model did not ask for.
+            # invent a `generalist` follow-up the model did not ask for.
             outcome = await apply_plan_filters(
                 env, decision.follow_up_inputs, severity, services, stage=f"followup_{wave + 1}",
                 reserved_ids=used_ids, max_inputs=env.settings.max_followups, empty_fallback=False)

@@ -137,7 +137,7 @@ async def test_prior_evidence_and_replay_gateway_never_repeat_completed_calls(db
     inc, run1 = await unfinished(db)
 
     def ctx(run_id):
-        return CallContext(run_id=run_id, incident_id=inc, agent_id="a", role="general", db=db)
+        return CallContext(run_id=run_id, incident_id=inc, agent_id="a", role="generalist", db=db)
 
     args = {"service": "api"}
     await gw.call(ctx(run1), spec.name, args)                       # original run: completed call

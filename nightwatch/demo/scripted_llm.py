@@ -30,11 +30,11 @@ class ScriptedLLM:
 
     async def structured(self, *, system, messages, schema, model=None, max_tokens=4096, purpose=""):
         if purpose == "triage":
-            roles = ["error_signal", "recent_change", "runtime_state"]
+            roles = ["signal_analyst", "change_analyst", "state_inspector"]
             records = self.scenario.records()
             if any(records[evidence_id][0] in {"ticket", "runbook"}
                    for evidence_id in self.scenario.truth.required_evidence):
-                roles.append("general")
+                roles.append("generalist")
             return schema.model_validate({"mode": "fanout", "inputs": [
                 {"agent_id": "sa_" + role, "role_name": role, "purpose": "Investigate " + role}
                 for role in roles], "rationale": "Investigate signals, changes and runtime state."})
@@ -45,7 +45,7 @@ class ScriptedLLM:
             causes = [c.root_cause for c in truth.causes]
             return schema.model_validate({"needs_more_research": False,
                 "summary": " ".join([truth.root_cause, *causes]),
-                "hypotheses": [{"statement": cause, "supporting_agents": ["sa_error_signal", "sa_recent_change", "sa_runtime_state"],
+                "hypotheses": [{"statement": cause, "supporting_agents": ["sa_signal_analyst", "sa_change_analyst", "sa_state_inspector"],
                                   "citations": citations, "reasoning": "The retrieved incident records support this cause."} for cause in causes],
                 "timeline": [{"when": self.scenario.fired_at.isoformat(), "event": "Alert fired after the observed changes."}],
                 "next_actions": (["No cause could be established: collect more data (traces, a longer window) before acting."]
@@ -74,18 +74,18 @@ class ScriptedLLM:
     def _investigator(self, messages, tools):
         kickoff = messages[0].content if messages else ""
         role_match = re.search(r"Your role: ([^\n]+)", kickoff)
-        role = role_match.group(1).strip() if role_match else "general"
+        role = role_match.group(1).strip() if role_match else "generalist"
         available = {t.name for t in tools}
         prior_calls = [tc for m in messages if m.role == "assistant" for tc in m.tool_calls]
         if not prior_calls and available - {"write_findings"}:
             records = self.scenario.records()
-            owners = {"log": "error_signal", "metric": "error_signal", "deploy": "recent_change",
-                      "k8s": "runtime_state", "ticket": "general", "runbook": "general"}
+            owners = {"log": "signal_analyst", "metric": "signal_analyst", "deploy": "change_analyst",
+                      "k8s": "state_inspector", "ticket": "generalist", "runbook": "generalist"}
             calls = []
             for evidence_id in self.scenario.truth.required_evidence:
                 kind = records[evidence_id][0]
-                # General also covers every kind when triage falls back to a single role.
-                if role != "general" and role != owners[kind]:
+                # The generalist also covers every kind when triage falls back to a single role.
+                if role != "generalist" and role != owners[kind]:
                     continue
                 call = self.scenario.surfacing_call(evidence_id)
                 if call[0] in available and call not in calls:

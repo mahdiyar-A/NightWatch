@@ -130,7 +130,7 @@ def test_storage_uri():
 # ---------------- roles ----------------
 
 CAPS = {s.capability for s in FIXTURE_TOOLS if not s.mutates} | {"history"}   # `history` comes from the incident-memory tool
-SIX = {"error_signal", "recent_change", "runtime_state", "runbook_lookup", "ticket_history", "general"}
+SIX = {"signal_analyst", "change_analyst", "state_inspector", "runbook_reader", "history_reader", "generalist"}
 
 
 def test_six_roles_load_and_tags_match_tool_tags():
@@ -143,23 +143,23 @@ def test_six_roles_load_and_tags_match_tool_tags():
         body = r.body.lower()
         assert "you must not" in body and "citation" in body and "strong" in body and "inconclusive" in body
         assert "follow-up" in body
-    assert "merged is not deployed" in reg.get("recent_change").body.lower()
+    assert "merged is not deployed" in reg.get("change_analyst").body.lower()
     assert reg.get("nope") is None
 
 
 def test_available_roles_filter_by_tags_and_general_always_offered():
     reg = default_registry()
     only_logs = {r.name for r in reg.list_available_roles({"logs"})}
-    assert only_logs == {"general"}
+    assert only_logs == {"generalist"}
     assert {r.name for r in reg.list_available_roles({"logs", "metrics", "tickets", "history"})} == {
-        "error_signal", "ticket_history", "general"}
+        "signal_analyst", "history_reader", "generalist"}
     assert {r.name for r in reg.list_available_roles(CAPS)} == SIX
     assert reg.list_available_roles(set()) == []
-    prios = [r.rca_priority for r in reg.list_available_roles(CAPS)]
+    prios = [r.rank for r in reg.list_available_roles(CAPS)]
     assert prios == sorted(prios)
 
 
-GOOD_ROLE = "---\nname: {name}\ndescription: d\ntools: [logs]\nmax_turns: 5\nmax_seconds: 30\nrca_priority: 1\n---\nBody"
+GOOD_ROLE = "---\nname: {name}\ndescription: d\ntools: [logs]\nmax_turns: 5\nmax_seconds: 30\nrank: 1\n---\nBody"
 
 
 @pytest.mark.parametrize("text", [
@@ -168,7 +168,7 @@ GOOD_ROLE = "---\nname: {name}\ndescription: d\ntools: [logs]\nmax_turns: 5\nmax
     GOOD_ROLE.format(name="x").replace("tools: [logs]", "tools: logs"),
     GOOD_ROLE.format(name="x").replace("max_turns: 5", "max_turns: many"),
     GOOD_ROLE.format(name="x").replace("max_seconds: 30", "max_seconds: 0"),
-    GOOD_ROLE.format(name="x").replace("rca_priority: 1", "rca_priority: high"),
+    GOOD_ROLE.format(name="x").replace("rank: 1", "rank: high"),
     GOOD_ROLE.format(name="x").replace("name: x", "name: [a"),
     "---\n- a\n---\nb",
 ])

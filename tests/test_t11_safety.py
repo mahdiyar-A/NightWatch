@@ -36,7 +36,7 @@ def _allow_judge():
 
 
 def _ctx(db=None, journal=None, user_text="checkout-api 5xx rate above 5%", org="default"):
-    return CallContext(run_id=11, incident_id=11, agent_id="sa_1", role="runtime_state", org=org, db=db,
+    return CallContext(run_id=11, incident_id=11, agent_id="sa_1", role="state_inspector", org=org, db=db,
                        journal=journal, user_text=user_text)
 
 

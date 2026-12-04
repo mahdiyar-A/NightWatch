@@ -46,7 +46,7 @@ def _role_lines(env: AgentEnv) -> str:
         roles = env.roles.list_available_roles(set(env.gateway.available_capabilities()))
         return "\n".join(f"- {r.name}: {r.description}" for r in roles) or "- (none)"
     except Exception:
-        return "- general: broad investigator"
+        return "- generalist: broad investigator"
 
 
 def signals_block(signals: Sequence[Signal]) -> str:

@@ -54,7 +54,7 @@ async def test_markup_secrets_and_mentions_are_neutralised_in_storage_and_output
         assert raw not in stored
     assert "@oncall-team" not in stored and "&lt;script&gt;" in stored
     provider = MemoryProvider(db)
-    ctx = CallContext(run_id=1, incident_id=iid + 1, agent_id="a", role="ticket_history", db=db)
+    ctx = CallContext(run_id=1, incident_id=iid + 1, agent_id="a", role="history_reader", db=db)
     body = json.loads((await provider.call("incident_memory_search", {"query": "config change leaked"}, ctx)).content)
     shown = body["results"][0]["root_cause"]
     assert "<untrusted_memory>" in shown                                   # fenced as data

@@ -182,7 +182,7 @@ class SecretProvider:
 async def test_end_to_end_no_secret_in_model_input_db_or_logs(db, journal, caplog):
     llm = FakeLLM(responder=lambda req: text_response("summary of output"))
     gw = Gateway(ProviderRegistry([SecretProvider()]), llm, db, Settings())
-    ctx = CallContext(run_id=9, incident_id=9, agent_id="sa_1", role="runtime_state", db=db, journal=journal)
+    ctx = CallContext(run_id=9, incident_id=9, agent_id="sa_1", role="state_inspector", db=db, journal=journal)
     with caplog.at_level(logging.DEBUG):
         small = await gw.call(ctx, "k8s_get", {"kind": "secret", "note": f"bearer {JWT}"})
         big = await gw.call(ctx, "dump", {})

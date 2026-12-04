@@ -40,7 +40,7 @@ async def main():
     tracker = ProgressTracker(S)
     gw = SimpleGateway(ProviderRegistry([P()]))
     async def investigate():
-        ctx = CallContext(run_id=run_id, incident_id=inc_id, agent_id="a1", role="general", db=db, progress=tracker)
+        ctx = CallContext(run_id=run_id, incident_id=inc_id, agent_id="a1", role="generalist", db=db, progress=tracker)
         await gw.call(ctx, "logs_query", {"service": "api", "q": "oom"})   # completes and is recorded
         print("READY", flush=True)
         await asyncio.sleep(600)                                           # mid-run when killed
@@ -107,7 +107,7 @@ async def test_killed_worker_is_swept_and_continuation_does_not_repeat_calls(db,
         run2 = await db.fetchval("INSERT INTO runs(incident_id, kind) VALUES($1,'continuation') RETURNING id",
                                  req.incident_id)
         gw = EvidenceReplayGateway(SimpleGateway(ProviderRegistry([_P()])), req.prior_calls)
-        ctx = CallContext(run_id=run2, incident_id=req.incident_id, agent_id="c1", role="general", db=db)
+        ctx = CallContext(run_id=run2, incident_id=req.incident_id, agent_id="c1", role="generalist", db=db)
         await gw.call(ctx, "logs_query", {"service": "api", "q": "oom"})            # repeat: replayed
         await gw.call(ctx, "logs_query", {"service": "api", "q": "ticket history"})  # open item: executed
         seen.update(run2=run2, replayed=gw.replayed, prompt=req.prompt)

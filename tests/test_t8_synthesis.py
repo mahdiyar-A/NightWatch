@@ -21,7 +21,7 @@ from nightwatch.models import SubAgentInput, TriageDecision
 from nightwatch.synthesis import (HypothesisDraft, StoredFinding, SynthesisOutput, TimelineDraft, build_report,
                                   compute_confidence, confidence_rank, render_findings, synthesize)
 
-ROLES = ["error_signal", "recent_change", "runtime_state", "runbook_lookup", "ticket_history", "general"]
+ROLES = ["signal_analyst", "change_analyst", "state_inspector", "runbook_reader", "history_reader", "generalist"]
 
 
 class Registry:
@@ -119,9 +119,9 @@ def responder(plan_inputs, synth):
     return r
 
 
-PLAN3 = [SubAgentInput(agent_id="sa_err", role_name="error_signal", purpose="errors"),
-         SubAgentInput(agent_id="sa_chg", role_name="recent_change", purpose="changes"),
-         SubAgentInput(agent_id="sa_rt", role_name="runtime_state", purpose="runtime")]
+PLAN3 = [SubAgentInput(agent_id="sa_err", role_name="signal_analyst", purpose="errors"),
+         SubAgentInput(agent_id="sa_chg", role_name="change_analyst", purpose="changes"),
+         SubAgentInput(agent_id="sa_rt", role_name="state_inspector", purpose="runtime")]
 SECTIONS = ["## Root-cause hypotheses (ranked)", "## Timeline", "## Evidence", "## What was ruled out",
             "## Not checked", "## Next actions"]
 
@@ -215,7 +215,7 @@ async def test_triage_failure_still_investigates_with_single_general(db, env_fac
             raise LLMError("triage down")
         return SynthesisOutput(summary="s")
     rep = await run_investigation(make(FakeLLM(responder=r)), "x", "high", ["api"], run_subagent=fake)
-    assert seen == [("sa_general", "general")] and rep.evidence
+    assert seen == [("sa_generalist", "generalist")] and rep.evidence
 
 
 async def test_two_waves_followups_go_through_same_filters_and_stop_at_max(db, env_factory):
@@ -227,10 +227,10 @@ async def test_two_waves_followups_go_through_same_filters_and_stop_at_max(db, e
         seen.append((wave, inp.agent_id, inp.role_name))
         return await base(env, inp, wave=wave, incident_brief=incident_brief)
 
-    followups = ([SubAgentInput(agent_id="sa_err", role_name="error_signal", purpose="dup of wave 0 id"),
+    followups = ([SubAgentInput(agent_id="sa_err", role_name="signal_analyst", purpose="dup of wave 0 id"),
                   SubAgentInput(agent_id="h", role_name="hallucinated_role"),
-                  SubAgentInput(agent_id="t", role_name="ticket_history", purpose="tickets")] +
-                 [SubAgentInput(agent_id=f"g{i}", role_name="general") for i in range(10)])
+                  SubAgentInput(agent_id="t", role_name="history_reader", purpose="tickets")] +
+                 [SubAgentInput(agent_id=f"g{i}", role_name="generalist") for i in range(10)])
     calls = []
 
     def synth(req):
@@ -261,9 +261,9 @@ async def test_followups_with_only_invalid_roles_end_research(db, env_factory):
 
 async def test_row_with_status_but_no_body_gets_synthetic_stanza(db, env_factory):
     make, run = env_factory
-    await put_finding(db, run, 0, "a1", "error_signal", "succeeded", "strong", ["c1"])
-    await put_finding(db, run, 0, "a2", "recent_change", "failed", None, uri=None, body=None, error="runner exploded")
-    await put_finding(db, run, 0, "a3", "runtime_state", "succeeded", "weak", ["c3"], uri="db://findings/missing", body=None)
+    await put_finding(db, run, 0, "a1", "signal_analyst", "succeeded", "strong", ["c1"])
+    await put_finding(db, run, 0, "a2", "change_analyst", "failed", None, uri=None, body=None, error="runner exploded")
+    await put_finding(db, run, 0, "a3", "state_inspector", "succeeded", "weak", ["c3"], uri="db://findings/missing", body=None)
     captured = {}
 
     def synth(req):
@@ -278,8 +278,8 @@ async def test_row_with_status_but_no_body_gets_synthetic_stanza(db, env_factory
 
 async def test_body_fetch_exception_does_not_hide_other_findings(db, env_factory):
     make, run = env_factory
-    await put_finding(db, run, 0, "ok", "error_signal", "succeeded", "strong", ["c1"])
-    await put_finding(db, run, 0, "bad", "recent_change", "succeeded", "weak", ["c2"])
+    await put_finding(db, run, 0, "ok", "signal_analyst", "succeeded", "strong", ["c1"])
+    await put_finding(db, run, 0, "bad", "change_analyst", "succeeded", "weak", ["c2"])
     env = make(FakeLLM(responder=lambda req: SynthesisOutput(summary="s")))
     real = db.load_blob
 
@@ -298,11 +298,11 @@ async def test_body_fetch_exception_does_not_hide_other_findings(db, env_factory
 
 def test_findings_text_is_capped_dropping_weakest_oldest_first_and_keeping_citations():
     big = "x" * 3000
-    fs = [StoredFinding(f"s{i}", "error_signal", 0, "succeeded", "strong", citations=[f"strong-{i}"],
+    fs = [StoredFinding(f"s{i}", "signal_analyst", 0, "succeeded", "strong", citations=[f"strong-{i}"],
                         body=doc(f"s{i}", "succeeded", "strong", [f"strong-{i}"], summary=big)) for i in range(2)]
-    fs += [StoredFinding(f"w{i}", "recent_change", 0, "succeeded", "weak", citations=[f"weak-{i}"],
+    fs += [StoredFinding(f"w{i}", "change_analyst", 0, "succeeded", "weak", citations=[f"weak-{i}"],
                          body=doc(f"w{i}", "succeeded", "weak", [f"weak-{i}"], summary=big)) for i in range(3)]
-    fs.append(StoredFinding("old", "runtime_state", 0, "succeeded", "weak", citations=["old-1"],
+    fs.append(StoredFinding("old", "state_inspector", 0, "succeeded", "weak", citations=["old-1"],
                             body=doc("old", "succeeded", "weak", ["old-1"], summary=big)))
     cap = 8000
     text, reduced = render_findings(fs, cap)

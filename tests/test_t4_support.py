@@ -63,7 +63,7 @@ async def make_env(db, llm: FakeLLM, *, roles: list[Role] | None = None, setting
                     settings=settings or Settings(), run_id=run, incident_id=inc)
 
 
-def role(name="general", tools=("logs",), max_turns=10, max_seconds=30) -> Role:
+def role(name="generalist", tools=("logs",), max_turns=10, max_seconds=30) -> Role:
     return Role(name, "test role", tuple(tools), max_turns, max_seconds, 1, "# Role\nYou must NOT guess.")
 
 

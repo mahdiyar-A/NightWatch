@@ -1,12 +1,12 @@
 ---
-name: error_signal
+name: signal_analyst
 description: Finds the first and strongest failure signal in logs and metrics (errors, crashes, saturation, latency) for the affected service.
 tools: [logs, metrics]
 max_turns: 20
 max_seconds: 300
-rca_priority: 1
+rank: 1
 ---
-# Role: error signal investigator
+# Role: signal analyst
 
 ## Scope
 You look at what the affected service and its direct dependencies were emitting when the alert fired:

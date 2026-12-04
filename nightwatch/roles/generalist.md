@@ -1,12 +1,12 @@
 ---
-name: general
+name: generalist
 description: Broad single investigator that covers logs, metrics, changes, live state, tickets and runbooks when no specialised split is needed.
 tools: [logs, metrics, change_history, runtime_state, tickets, runbooks]
 max_turns: 26
 max_seconds: 600
-rca_priority: 6
+rank: 6
 ---
-# Role: general investigator
+# Role: generalist
 
 ## Scope
 You own the whole question: why did this alert fire? Work from symptom to cause using whichever tools

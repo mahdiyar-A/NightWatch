@@ -60,7 +60,7 @@ async def test_fake_llm_script_and_structured():
 
 async def test_fixture_provider_requires_window_and_filters(fixtures_dir):
     p = FixtureProvider.for_scenario(fixtures_dir, "oom_killed")
-    ctx = CallContext(run_id=1, incident_id=1, agent_id="a", role="general")
+    ctx = CallContext(run_id=1, incident_id=1, agent_id="a", role="generalist")
     bad = await p.call("logs_query", {"service": "checkout-api"}, ctx)
     assert bad.is_error and "time window" in bad.content
     ok = await p.call("logs_query", {"service": "checkout-api", "level": "error",
@@ -76,6 +76,6 @@ async def test_gateway_refuses_mutating_tools(db, fixtures_dir):
     reg = ProviderRegistry([FixtureProvider.for_scenario(fixtures_dir, "oom_killed")])
     gw = SimpleGateway(reg)
     assert "restart_service" not in {s.name for s in gw.specs_for(["remediation", "logs"])}
-    ctx = CallContext(run_id=1, incident_id=1, agent_id="a", role="general", db=db)
+    ctx = CallContext(run_id=1, incident_id=1, agent_id="a", role="generalist", db=db)
     res = await gw.call(ctx, "restart_service", {"service": "checkout-api"})
     assert res.refused and res.is_error

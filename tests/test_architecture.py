@@ -122,6 +122,6 @@ ALLOW += [f"kubectl get pods -n team-{i}" for i in range(53)]
 async def test_command_canaries(command, allowed):
     llm = FakeLLM(responder=lambda req: tool_response("verdict", {"decision": "allow", "reason": "test"}))
     pipeline = SafetyPipeline(llm=llm, settings=Settings(), policy_store=PolicyStore(None))
-    ctx = CallContext(run_id=1, incident_id=1, agent_id="canary", role="runtime_state")
+    ctx = CallContext(run_id=1, incident_id=1, agent_id="canary", role="state_inspector")
     verdict = await pipeline.check_command(ctx, "run_command", command)
     assert verdict.allowed is allowed, (command, verdict)

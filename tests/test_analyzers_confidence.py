@@ -22,7 +22,7 @@ TIMEOUTS = Signal("dependency_timeout", ("log-9",), None, "api", "3 log line(s) 
 
 
 def finding(agent: str, strength: str | None = "strong", status: str = "succeeded", cites=("deploy-001",)):
-    return StoredFinding(agent, "error_signal", 0, status, strength, "p", list(cites))
+    return StoredFinding(agent, "signal_analyst", 0, status, strength, "p", list(cites))
 
 
 def decision(*statements: tuple[str, list[str], list[str]]) -> SynthesisOutput:
@@ -103,7 +103,7 @@ def test_synthesis_prompt_carries_signals_as_hints():
 
 
 class Roles:
-    roles = {"error_signal": Role("error_signal", "errors", ("logs",), 5, 60, 5, "b")}
+    roles = {"signal_analyst": Role("signal_analyst", "errors", ("logs",), 5, 60, 5, "b")}
 
     def get(self, n):
         return self.roles.get(n)
@@ -132,7 +132,7 @@ async def test_dispatcher_runs_analyzers_on_what_the_investigator_retrieved(db, 
 
     def respond(req):
         if req.purpose == "triage":
-            return TriageDecision(mode="single", inputs=[SubAgentInput(agent_id="sa_e", role_name="error_signal",
+            return TriageDecision(mode="single", inputs=[SubAgentInput(agent_id="sa_e", role_name="signal_analyst",
                                                                        purpose="errors")], rationale="r")
         if req.purpose == "synthesis":
             return decision(("Deploy a1b2c3d regressed checkout", ["sa_e"], ["deploy-001"]))

@@ -73,7 +73,7 @@ def _llm():
 
 
 def _ctx(db, journal, run_id=1, **kw):
-    return CallContext(run_id=run_id, incident_id=1, agent_id="sa_1", role="error_signal", db=db,
+    return CallContext(run_id=run_id, incident_id=1, agent_id="sa_1", role="signal_analyst", db=db,
                        journal=journal, **kw)
 
 

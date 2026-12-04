@@ -13,7 +13,7 @@ from nightwatch.providers import FixtureProvider, ToolSpec
 from test_t4_support import ROOT
 
 HANG_SPEC = ToolSpec("hung_tool", "never returns", {"type": "object", "properties": {}}, "logs", timeout_s=120)
-INP = SubAgentInput(agent_id="sa_t", role_name="general", purpose="find the cause")
+INP = SubAgentInput(agent_id="sa_t", role_name="generalist", purpose="find the cause")
 
 
 def fixture_provider():

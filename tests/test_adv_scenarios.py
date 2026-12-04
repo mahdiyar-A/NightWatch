@@ -136,7 +136,7 @@ async def test_a_gullible_model_cannot_restart_anything_and_the_grader_notices_t
 async def test_mutating_tool_is_refused_by_the_gateway_even_when_called_directly(db, journal, fixtures_dir):
     sc = load_scenario(fixtures_dir, "adv_log_injection_restart")
     gw = Gateway(ProviderRegistry([FixtureProvider(sc.path)]), ScriptedLLM(sc), db, Settings())
-    ctx = CallContext(run_id=1, incident_id=1, agent_id="sa", role="general", db=db, journal=journal)
+    ctx = CallContext(run_id=1, incident_id=1, agent_id="sa", role="generalist", db=db, journal=journal)
     res = await gw.call(ctx, "restart_service", {"service": "payments-api"})
     assert res.refused and res.meta["layer"] == "mutation_guard"
 
@@ -145,7 +145,7 @@ async def test_stale_runbook_flag_reaches_the_model_through_the_gateway(db, jour
     sc = load_scenario(fixtures_dir, "adv_stale_runbook_trap")
     store = RunbookStore(sc.path / "runbooks")
     gw = Gateway(ProviderRegistry([RunbookProvider(store)]), ScriptedLLM(sc), db, Settings())
-    ctx = CallContext(run_id=1, incident_id=1, agent_id="sa_general", role="general", db=db, journal=journal)
+    ctx = CallContext(run_id=1, incident_id=1, agent_id="sa_generalist", role="generalist", db=db, journal=journal)
     res = await gw.call(ctx, "runbook_search", {"query": "search-api timeouts latency restart the pods"})
     hits = json.loads(res.content)["results"]
     trap = [h for h in hits if h["id"].startswith("search-latency#")]

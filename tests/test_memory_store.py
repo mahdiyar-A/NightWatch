@@ -134,7 +134,7 @@ async def test_tool_is_registered_read_only_and_excludes_current_incident(db, fi
     assert (spec.name, spec.capability, spec.mutates, spec.cacheable) == ("incident_memory_search", "history", False, True)
     registry = build_registry_from_env(None, FixtureProvider(fixtures_dir / "oom_killed"), extra_providers=[provider])
     assert registry.provider_for("incident_memory_search") is provider and "history" in registry.available_capabilities()
-    ctx = CallContext(run_id=1, incident_id=cur, agent_id="a", role="ticket_history", db=db)
+    ctx = CallContext(run_id=1, incident_id=cur, agent_id="a", role="history_reader", db=db)
     res = await provider.call("incident_memory_search", {"query": "memory limit deploy"}, ctx)
     body = json.loads(res.content)
     assert [r["incident_id"] for r in body["results"]] == [old] and body["recall"] == "ambiguous"

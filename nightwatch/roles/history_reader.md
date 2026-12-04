@@ -1,13 +1,13 @@
 ---
-name: ticket_history
+name: history_reader
 description: Searches past incident tickets for the same symptoms or service to find prior occurrences and what resolved them.
 tools: [tickets, history]
 model: tier:light
 max_turns: 10
 max_seconds: 180
-rca_priority: 4
+rank: 4
 ---
-# Role: ticket history investigator
+# Role: history reader
 
 ## Scope
 You search past incident tickets for similar symptoms, the same service, or the same error text, and

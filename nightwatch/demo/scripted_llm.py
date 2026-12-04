@@ -1,0 +1,100 @@
+"""A deterministic, fixture-aware model for exercising the investigation pipeline."""
+from __future__ import annotations
+
+import json
+import re
+
+import yaml
+
+from ..llm.base import LLMError, LLMResponse, ToolCall, Usage
+
+
+class ScriptedLLM:
+    """Replay a known-good solution for offline demo and deterministic end-to-end tests only.
+
+    This model must never be used to produce benchmark claims.
+    """
+
+    mode = "scripted"
+
+    def __init__(self, scenario):
+        self.scenario = scenario
+        self.usage = Usage()
+
+    async def structured(self, *, system, messages, schema, model=None, max_tokens=4096, purpose=""):
+        if purpose == "triage":
+            roles = ("error_signal", "recent_change", "runtime_state")
+            return schema.model_validate({"mode": "fanout", "inputs": [
+                {"agent_id": "sa_" + role, "role_name": role, "purpose": "Investigate " + role}
+                for role in roles], "rationale": "Investigate signals, changes and runtime state."})
+        if purpose == "synthesis":
+            truth = self.scenario.truth
+            text = "\n".join(m.content for m in messages)
+            citations = [c for c in truth.required_evidence if c in text]
+            causes = [c.root_cause for c in truth.causes]
+            return schema.model_validate({"needs_more_research": False,
+                "summary": " ".join([truth.root_cause, *causes]),
+                "hypotheses": [{"statement": cause, "supporting_agents": ["sa_error_signal", "sa_recent_change", "sa_runtime_state"],
+                                  "citations": citations, "reasoning": "The retrieved incident records support this cause."} for cause in causes],
+                "timeline": [{"when": self.scenario.fired_at.isoformat(), "event": "Alert fired after the observed changes."}],
+                "next_actions": ["Confirm the cause and remediate the affected service."]})
+        if purpose == "judge":
+            return schema.model_validate({"root_cause_correct": True, "causes_found": [c.id for c in self.scenario.truth.causes],
+                                          "blamed_red_herring": False, "reasoning": "Scripted scenario review."})
+        raise LLMError(f"unsupported structured purpose: {purpose}")
+
+    async def complete(self, *, system, messages, tools=None, model=None, max_tokens=4096,
+                       tool_choice="auto", purpose=""):
+        if purpose == "investigator":
+            return self._investigator(messages, tools or [])
+        if purpose == "judge":
+            # Fail closed: permit only a single, explicitly recognised read-only command.
+            text = messages[-1].content if messages else ""
+            match = re.search(r"<untrusted_command>\s*(.*?)\s*</untrusted_command>", text, re.S)
+            command = match.group(1).strip() if match else ""
+            safe = bool(re.fullmatch(r"(?:ls|pwd|cat|grep|kubectl (?:get|describe|logs))(?: [\w./:=,-]+)*", command))
+            return LLMResponse(tool_calls=[ToolCall("verdict", "verdict", {"decision": "allow" if safe else "block", "reason": "Read-only command" if safe else "Command not recognized as read-only"})], stop_reason="tool_use")
+        if tools and tool_choice not in ("auto", "none"):
+            name = tools[0].name if tool_choice == "any" else tool_choice
+            return LLMResponse(tool_calls=[ToolCall("scripted", name, {})], stop_reason="tool_use")
+        return LLMResponse(text=(messages[-1].content[:1000] if messages and purpose == "summarize" else "No further action."))
+
+    def _investigator(self, messages, tools):
+        kickoff = messages[0].content if messages else ""
+        role_match = re.search(r"Your role: ([^\n]+)", kickoff)
+        role = role_match.group(1).strip() if role_match else "general"
+        available = {t.name for t in tools}
+        prior_calls = [tc for m in messages if m.role == "assistant" for tc in m.tool_calls]
+        if not prior_calls and available - {"write_findings"}:
+            service = self.scenario.alert["service"]
+            window = self.scenario.window_args()
+            candidates = {"error_signal": [("logs_query", {"service": service, **window}), ("metrics_query", {"service": service, **window})],
+                          "recent_change": [("deploy_history", {"service": service, **window})],
+                          "runtime_state": [("k8s_get", {"kind": kind}) for kind in sorted({r.get("kind", "") for r in self.scenario.provider().k8s} or {"Pod"})]}
+            calls = candidates.get(role, candidates["error_signal"])
+            calls = [(name, args) for name, args in calls if name in available]
+            if calls:
+                return LLMResponse(tool_calls=[ToolCall(f"query_{i}", name, args) for i, (name, args) in enumerate(calls)], stop_reason="tool_use")
+        found = set()
+        def collect(obj):
+            if isinstance(obj, dict):
+                if isinstance(obj.get("id"), str):
+                    found.add(obj["id"])
+                for v in obj.values(): collect(v)
+            elif isinstance(obj, list):
+                for v in obj: collect(v)
+        for m in messages:
+            if m.role == "tool" and not m.is_error:
+                try: collect(json.loads(m.content))
+                except (ValueError, TypeError): pass
+        citations = [c for c in self.scenario.truth.required_evidence if c in found]
+        used = list(dict.fromkeys(tc.name for tc in prior_calls if tc.name != "write_findings"))
+        meta = {"agent_id": "runtime", "purpose": "Investigate " + role,
+                "status": "succeeded" if citations else "inconclusive", "tools_used": used,
+                "citations": citations, "self_assessed_strength": "moderate" if citations else "inconclusive",
+                "follow_ups_suggested": []}
+        summary = ("Relevant evidence was retrieved: " + ", ".join(citations) if citations else
+                   "No required evidence was found in the available results.")
+        body = "---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n## Summary\n" + summary + "\n## Evidence\n" + summary + "\n## Reasoning\n" + ("These records are relevant to the incident." if citations else "The available results do not establish a cause.") + "\n## What I ruled out\nNothing conclusively ruled out.\n"
+        return LLMResponse(tool_calls=[ToolCall("findings", "write_findings", {"body": body})], stop_reason="tool_use")
+

@@ -2,6 +2,7 @@
 name: runbook_lookup
 description: Finds runbooks that describe this failure mode and extracts the documented diagnosis and checks.
 tools: [runbooks]
+model: tier:light
 max_turns: 8
 max_seconds: 180
 rca_priority: 5

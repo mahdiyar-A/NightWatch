@@ -6,6 +6,9 @@ from .base import LLM
 
 
 def build_llm(s: Settings) -> LLM:
+    if s.models_config:                      # a fleet of models: route each job to a capable one
+        from .router import load_router
+        return load_router(s.models_config)
     p = s.llm_provider
     if p == "anthropic":
         from .anthropic_llm import AnthropicLLM

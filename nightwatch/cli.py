@@ -91,11 +91,11 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
         raise typer.BadParameter('mode must be scripted or real')
     async def go():
         nw = await _connect()
-        if mode == 'real' and nw.settings.llm_provider == 'fake':
+        if mode == 'real' and nw.settings.scripted:
             await nw.db.close()
             raise typer.BadParameter('real mode requires a real provider')
         if mode == 'scripted':
-            nw.settings = nw.settings.replace(llm_provider='fake')
+            nw.settings = nw.settings.replace(llm_provider='fake', models_config='')
         # Each actual run gets its own alert and can be graded independently.
         async def investigate(sc):
             nw.settings = nw.settings.replace(org=f'lab-{uuid.uuid4().hex}')
@@ -110,7 +110,7 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
             return Investigation(row['report']['markdown'], [c for f in findings for c in f['citations']], [dict(c) for c in calls], usage)
         try:
             rows = await run_lab(investigate, load_all(nw.settings.fixtures_dir), runs)
-            model = 'scripted' if mode == 'scripted' else f'{nw.settings.llm_provider} / {nw.settings.model_investigator}'
+            model = 'scripted' if mode == 'scripted' else (f'router ({nw.settings.models_config})' if nw.settings.models_config else f'{nw.settings.llm_provider} / {nw.settings.model_investigator}')
             write_results_md(out, rows, model, mode)
             typer.echo(f'Wrote {len(rows)} results to {out}')
         finally:

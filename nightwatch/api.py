@@ -73,7 +73,13 @@ async def alerts(source: str, request: Request):
 @app.get('/api/info')
 async def info(request: Request):
     s = nw(request).settings
-    return {'mode_label': 'scripted demo model' if s.llm_provider == 'fake' else f'{s.llm_provider} {s.model_investigator}'}
+    return {'mode_label': 'scripted demo model' if s.scripted else (f'model router ({s.models_config})' if s.models_config else f'{s.llm_provider} {s.model_investigator}')}
+
+
+@app.get('/api/models')
+async def models(request: Request):
+    llm = nw(request)._llm
+    return llm.status() if hasattr(llm, 'status') else []
 
 
 @app.get('/api/scenarios')

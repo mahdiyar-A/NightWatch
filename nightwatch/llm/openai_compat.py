@@ -74,7 +74,7 @@ class OpenAICompatLLM:
 
     async def complete(self, *, system, messages, tools=None, model=None, max_tokens=4096,
                        tool_choice="auto", purpose="") -> LLMResponse:
-        kw: dict[str, Any] = dict(model=model or self.default_model, max_tokens=max_tokens, temperature=0,
+        kw: dict[str, Any] = dict(model=_real_model(model) or self.default_model, max_tokens=max_tokens, temperature=0,
                                   messages=_to_api_messages(system, messages))
         if tools:
             kw["tools"] = [{"type": "function", "function": {"name": t.name, "description": t.description,
@@ -113,3 +113,8 @@ def _retry_after(e: openai.RateLimitError) -> float | None:
         return float(v) if v else None
     except Exception:
         return None
+
+
+def _real_model(model: str | None) -> str | None:
+    """`tier:*` aliases are router hints; a single-model client has no tiers, so it uses its default."""
+    return None if (model or "").startswith("tier:") else model

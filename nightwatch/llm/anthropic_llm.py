@@ -68,7 +68,7 @@ class AnthropicLLM:
 
     async def complete(self, *, system, messages, tools=None, model=None, max_tokens=4096,
                        tool_choice="auto", purpose="") -> LLMResponse:
-        kw: dict[str, Any] = dict(model=model or self.default_model, max_tokens=max_tokens,
+        kw: dict[str, Any] = dict(model=_real_model(model) or self.default_model, max_tokens=max_tokens,
                                   system=system, messages=_to_api_messages(messages))
         if tools:
             kw["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
@@ -109,3 +109,8 @@ def make_llm(provider: str, **kw: Any):
     if provider == "anthropic":
         return AnthropicLLM(**kw)
     return FakeLLM(**kw)
+
+
+def _real_model(model: str | None) -> str | None:
+    """`tier:*` aliases are router hints; a single-model client has no tiers, so it uses its default."""
+    return None if (model or "").startswith("tier:") else model

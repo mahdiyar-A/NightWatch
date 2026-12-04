@@ -2,6 +2,7 @@
 name: ticket_history
 description: Searches past incident tickets for the same symptoms or service to find prior occurrences and what resolved them.
 tools: [tickets]
+model: tier:light
 max_turns: 10
 max_seconds: 180
 rca_priority: 4

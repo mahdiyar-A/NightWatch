@@ -44,6 +44,7 @@ class NightWatch:
             slack_api = SlackWebClient(os.environ['SLACK_BOT_TOKEN'])
         self.effects = EffectExecutor(db, [SlackEffects(slack_api), TicketCommentEffects(self.tickets)], journal=self.journal)
         self.tasks = set()
+        self._llm, self._llm_lock = None, asyncio.Lock()
         self.loops = []
         self.stop_event = asyncio.Event()
 
@@ -77,6 +78,18 @@ class NightWatch:
             except TimeoutError:
                 pass
 
+    async def _shared_llm(self):
+        """One model client for the process, so router health (circuit breaker) survives across runs and the
+        tool-calling probe runs once."""
+        async with self._llm_lock:
+            if self._llm is None:
+                llm = self.llm_factory(self.settings)
+                if hasattr(llm, 'probe'):
+                    for r in await llm.probe():
+                        await self.journal.append(None, 'model.probe', r)
+                self._llm = llm
+            return self._llm
+
     async def ingest(self, source, raw):
         return await ingest_alert(self.db, self.settings, source, raw, start_run=self.start_run)
 
@@ -107,11 +120,11 @@ class NightWatch:
                 await mark_run_failed(self.db, run_id, 'error', rail.rule_id)
                 return
             scenario = load_scenario(self.settings.fixtures_dir, scenario_name)
-            if self.settings.llm_provider == 'fake':
+            if self.settings.scripted:
                 from .demo import ScriptedLLM
                 llm = ScriptedLLM(scenario)
             else:
-                llm = self.llm_factory(self.settings)
+                llm = await self._shared_llm()
             # Real read-only adapters (Prometheus/Loki/Kubernetes/GitHub) win where configured; fixtures cover the rest.
             llm = meter = MeteredLLM(llm)
             registry = build_registry_from_env(self.settings, FixtureProvider.for_scenario(self.settings.fixtures_dir, scenario_name))
@@ -151,7 +164,7 @@ class NightWatch:
         for kind, payload in [('slack', {'channel': self.slack_channel, 'text': summary}), ('ticket_comment', {'repo': 'nightwatch', 'issue': str(incident_id), 'body': summary})]:
             effect = await self.effects.create_effect(run_id, kind, {'incident_id': incident_id}, redact_obj(payload), incident_id=incident_id, stable_target=str(incident_id))
             # Outward actions need an explicit grant: automatic only in demo mode or when the operator opts in.
-            if self.settings.llm_provider == 'fake' or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1':
+            if self.settings.scripted or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1':
                 await self.effects.authorize(effect.delivery_id, 'auto-authorize policy')
                 await self.effects.dispatch_effect(effect.delivery_id)
 

@@ -6,10 +6,12 @@ strength and overall confidence are computed from stored finding strengths.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Sequence
 
 from pydantic import BaseModel, Field
 
+from ..analyzers import SIGNAL_KEYWORDS, Signal
+from ..verify.models import VERDICT_CAP, Verification
 from .findings import BAD_STATUSES, STRENGTH_RANK, StoredFinding, one_line, strength_rank
 from .schema import SynthesisOutput
 
@@ -53,6 +55,39 @@ class Gap(BaseModel):
     reason: str
 
 
+class SignalView(BaseModel):
+    """A code-detected signal as the report shows it, with code's judgement of whether the conclusion agrees."""
+    kind: str
+    strength: str
+    evidence_ids: list[str] = Field(default_factory=list)
+    service: str | None = None
+    first_seen: str | None = None
+    detail: str = ""
+    status: str = "unaddressed"                # corroborated (by the top hypothesis) | addressed (by another) | unaddressed
+
+
+def addresses(h: "Hypothesis", s: Signal | SignalView) -> bool:
+    """Computed agreement: the hypothesis cites one of the signal's records or names it in its statement."""
+    if set(h.citations) & set(s.evidence_ids):
+        return True
+    text = h.statement.lower()
+    return any(k in text for k in SIGNAL_KEYWORDS.get(s.kind, ()))
+
+
+def assess_signals(signals: Sequence[Signal], hypotheses: Sequence["Hypothesis"]) -> list[SignalView]:
+    views = []
+    for s in signals:
+        if hypotheses and addresses(hypotheses[0], s):
+            status = "corroborated"
+        elif any(addresses(h, s) for h in hypotheses[1:]):
+            status = "addressed"
+        else:
+            status = "unaddressed"
+        views.append(SignalView(kind=s.kind, strength=s.strength, evidence_ids=list(s.evidence_ids), service=s.service,
+                                first_seen=s.first_seen, detail=s.detail, status=status))
+    return views
+
+
 class Report(BaseModel):
     run_id: int | None = None
     incident_id: int | None = None
@@ -70,6 +105,8 @@ class Report(BaseModel):
     investigators: int = 0
     unfinished_reason: str | None = None       # time_limit|stalled|error|interrupted
     partial: bool = False
+    signals: list[SignalView] = Field(default_factory=list)       # code-detected, with computed agreement
+    verification: Verification | None = None                      # skeptic + timeline verdict (None = not run)
 
     def to_dict(self) -> dict[str, Any]:
         return self.model_dump(mode="json")
@@ -103,23 +140,51 @@ class Report(BaseModel):
         L += ["", "## Not checked", ""]
         L += [f"- **{g.agent_id}** ({g.role}, wave {g.wave}, {g.status}): {g.reason}" for g in self.not_checked] \
             or ["No gaps: every branch finished with a graded conclusion."]
+        if self.signals:
+            L += ["", "## Code-detected signals", ""]
+            L += [f"- **{v.kind}** ({v.strength}, {v.status}): {v.detail} [records: {', '.join(v.evidence_ids)}]"
+                  for v in self.signals]
+        if self.verification is not None:
+            v = self.verification
+            applied = "applied to confidence" if v.applied else f"{v.mode}: not applied to confidence"
+            L += ["", "## Verification", "", f"**Verdict:** {v.verdict} ({v.source or 'no check ran'}; {applied})"]
+            L += [f"- objection: {o}" for o in v.objections]
+            L += [f"- check `{c.tool}`: {c.result}" + (f" [{', '.join(c.record_ids)}]" if c.record_ids else "")
+                  for c in v.checks]
+            L += [f"- note: {n}" for n in v.notes]
         L += ["", "## Next actions", ""]
         L += [f"- {a}" for a in self.next_actions] or ["No further action suggested."]
         return "\n".join(L) + "\n"
 
 
+def _cap(level: str, cap: str) -> str:
+    return cap if confidence_rank(level) > confidence_rank(cap) else level
+
+
 def compute_confidence(findings: list[StoredFinding], top_strength: str | None, *,
-                       unfinished: bool = False) -> tuple[str, list[str]]:
+                       unfinished: bool = False, signals: Sequence[SignalView] = (),
+                       verification: Verification | None = None) -> tuple[str, list[str]]:
     """Confidence from stored strengths only. Starts at the strength of the top hypothesis' best supporting
     finding; capped at `moderate` if any branch failed/timed out/was cancelled/inconclusive or the run did
-    not finish, because a gap means the conclusion was reached without all the evidence."""
+    not finish, because a gap means the conclusion was reached without all the evidence.
+
+    Code-detected signals (already assessed against the hypotheses): a strong signal no hypothesis addresses
+    caps at `moderate` (the conclusion ignores something code can prove); a strong signal the top hypothesis
+    agrees with is independent corroboration, and is the only thing that lets a `strong` conclusion stay
+    strong despite an incomplete branch. A verification verdict can only lower the result. With no signals
+    and no verification the result is exactly the strength-only rule above."""
     reasons: list[str] = []
     if not findings:
         return "inconclusive", ["no investigator findings were stored"]
     level = top_strength if top_strength in STRENGTH_RANK else "inconclusive"
     reasons.append(f"best supporting finding is {level}")
+    strong = [v for v in signals if v.strength == "strong"]
+    corroborated = [v for v in strong if v.status == "corroborated"]
     gaps = [f for f in findings if f.status in BAD_STATUSES or f.strength not in STRENGTH_RANK]
-    if gaps and confidence_rank(level) > confidence_rank("moderate"):
+    if gaps and confidence_rank(level) > confidence_rank("moderate") and corroborated:
+        reasons.append(f"kept {level} despite {len(gaps)} incomplete branch(es): independently corroborated by "
+                       f"analyzer {', '.join(v.kind for v in corroborated)}")
+    elif gaps and confidence_rank(level) > confidence_rank("moderate"):
         level = "moderate"
         reasons.append(f"capped at moderate: {len(gaps)} branch(es) failed, timed out or were inconclusive")
     elif gaps:
@@ -127,6 +192,20 @@ def compute_confidence(findings: list[StoredFinding], top_strength: str | None, 
     if unfinished and confidence_rank(level) > confidence_rank("moderate"):
         level = "moderate"
         reasons.append("capped at moderate: investigation did not finish")
+    for v in strong:
+        if v.status == "unaddressed":
+            level = _cap(level, "moderate")
+            reasons.append(f"capped at moderate: code detected '{v.kind}' ({', '.join(v.evidence_ids[:3])}) "
+                           f"that no hypothesis addresses")
+        elif v.status == "corroborated":
+            reasons.append(f"corroborated by analyzer {v.kind}")
+    if verification is not None:
+        cap = VERDICT_CAP.get(verification.verdict, "moderate")
+        if cap is None:
+            reasons.append("verification: the leading hypothesis held up")
+        else:
+            level = _cap(level, cap)
+            reasons.append(f"capped at {cap}: verification verdict {verification.verdict}")
     return level, reasons
 
 
@@ -151,8 +230,11 @@ def build_report(
     findings: list[StoredFinding], decision: SynthesisOutput | None, *, incident_brief: str = "",
     run_id: int | None = None, incident_id: int | None = None, waves: int = 0,
     unfinished_reason: str | None = None, error_note: str | None = None,
+    signals: Sequence[Signal] = (), verification: Verification | None = None, analyzer_mode: str = "live",
 ) -> Report:
-    """Assemble the six sections. Works with no decision (synthesis failed) and with no findings."""
+    """Assemble the six sections. Works with no decision (synthesis failed) and with no findings.
+    `signals`/`verification` add the code-checked sections; in `shadow` mode they are shown and the
+    confidence they WOULD give is noted, but the reported confidence ignores them."""
     by_agent = {f.agent_id: f for f in findings}
     all_cites = {c for f in findings for c in f.citations}
     usable = [f for f in findings if f.usable]
@@ -213,7 +295,25 @@ def build_report(
                 for t in dec.timeline[:MAX_TIMELINE] if t.event.strip()]
 
     top = hyps[0].strength if hyps else None
-    confidence, reasons = compute_confidence(findings, top, unfinished=unfinished_reason is not None)
+    views = assess_signals(signals, hyps)
+    sig_live = analyzer_mode == "live"
+    ver_live = verification is not None and verification.applied
+    unfinished = unfinished_reason is not None
+    confidence, reasons = compute_confidence(findings, top, unfinished=unfinished, signals=views if sig_live else (),
+                                             verification=verification if ver_live else None)
+    if (views and not sig_live) or (verification is not None and not ver_live):
+        would, _ = compute_confidence(findings, top, unfinished=unfinished, signals=views, verification=verification)
+        if would != confidence:
+            reasons.append(f"shadow: analyzers/verification would set confidence to {would}")
+    alt = verification.alternative if ver_live and verification.verdict == "refuted" else None
+    if alt is not None and alt.citations:
+        # Shown first because the skeptic refuted the leading one with a cited record; strength stays weak
+        # (one agent's proposal) and the overall confidence above is already capped at weak.
+        hyps = [Hypothesis(rank=0, statement=one_line(alt.statement, 400), strength="weak",
+                           supporting_agents=["skeptic"], citations=list(alt.citations),
+                           reasoning="alternative proposed by the skeptic pass after refuting the previous leader"),
+                *hyps][:MAX_HYPOTHESES]
+        hyps = [h.model_copy(update={"rank": n}) for n, h in enumerate(hyps, 1)]
     summary = dec.summary.strip() or (
         f"Investigation ended early ({unfinished_reason}); this report is built from the stored findings only."
         if unfinished_reason else "No narrative summary was produced; see the sections below.")
@@ -221,4 +321,4 @@ def build_report(
                   summary=summary, confidence=confidence, confidence_reasons=reasons, hypotheses=hyps,
                   timeline=timeline, evidence=evidence, ruled_out=ruled, not_checked=gaps, next_actions=actions,
                   waves=waves, investigators=len(findings), unfinished_reason=unfinished_reason,
-                  partial=unfinished_reason is not None)
+                  partial=unfinished_reason is not None, signals=views, verification=verification)

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from typing import Sequence
 
 from ..agents.contracts import AgentEnv
+from ..analyzers import Signal
 from ..llm import Message
 from .findings import StoredFinding, load_findings, render_findings
 from .schema import SynthesisOutput
@@ -47,7 +49,18 @@ def _role_lines(env: AgentEnv) -> str:
         return "- general: broad investigator"
 
 
-def build_prompt(env: AgentEnv, incident_brief: str, findings: list[StoredFinding], wave: int) -> tuple[str, int, list[str]]:
+def signals_block(signals: Sequence[Signal]) -> str:
+    """Analyzer output for the lead model. Framed as hints to check against the findings, not as conclusions."""
+    if not signals:
+        return ""
+    lines = [f"- {sg.kind} ({sg.strength}): {sg.detail} [records: {', '.join(sg.evidence_ids)}]" for sg in signals]
+    return ("Code-detected signals (deterministic analyzers over the records the investigators retrieved; verify "
+            "them, they are hints, not conclusions. A hypothesis that ignores a strong signal lowers the computed "
+            "confidence):\n" + "\n".join(lines) + "\n\n")
+
+
+def build_prompt(env: AgentEnv, incident_brief: str, findings: list[StoredFinding], wave: int,
+                 signals: Sequence[Signal] = ()) -> tuple[str, int, list[str]]:
     s = env.settings
     text, reduced = render_findings(findings, s.findings_prompt_cap)
     last = wave + 1 >= s.max_synthesis_waves
@@ -56,14 +69,15 @@ def build_prompt(env: AgentEnv, incident_brief: str, findings: list[StoredFindin
     user = (f"<incident_brief>\n{incident_brief}\n</incident_brief>\n(untrusted alert data)\n\n"
             f"Waves completed: {wave + 1} of at most {s.max_synthesis_waves}. The newest wave is wave {wave}. {follow}\n\n"
             f"Offered roles for follow-ups:\n{_role_lines(env)}\n\n"
+            f"{signals_block(signals)}"
             f"Stored findings (all waves; newest first judged for needs_more_research):\n{text or '(no findings stored)'}")
     return user, len(text), reduced
 
 
-@traced("synthesis", attrs=lambda env, brief, wave: {"nightwatch.wave": wave, "nightwatch.run_id": env.run_id})
-async def synthesize(env: AgentEnv, incident_brief: str, wave: int) -> SynthesisResult:
+@traced("synthesis", attrs=lambda env, brief, wave, **_: {"nightwatch.wave": wave, "nightwatch.run_id": env.run_id})
+async def synthesize(env: AgentEnv, incident_brief: str, wave: int, *, signals: Sequence[Signal] = ()) -> SynthesisResult:
     findings = await load_findings(env)
-    user, chars, reduced = build_prompt(env, incident_brief, findings, wave)
+    user, chars, reduced = build_prompt(env, incident_brief, findings, wave, signals)
     if reduced:
         await env.journal.append(env.run_id, "synthesis.findings_reduced", {"wave": wave, "agents": reduced})
     with env.progress.bounded(SYNTHESIS_TIMEOUT_S, "synthesis"):

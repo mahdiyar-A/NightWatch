@@ -9,6 +9,10 @@ KINDS = {
     'deployment': ('apis/apps/v1', 'deployments', True), 'replicaset': ('apis/apps/v1', 'replicasets', True),
     'ingress': ('apis/networking.k8s.io/v1', 'ingresses', True),
     'hpa': ('apis/autoscaling/v2', 'horizontalpodautoscalers', True),
+    # storage, batch and certificate state: read-only, secrets are still never readable
+    'pvc': ('api/v1', 'persistentvolumeclaims', True), 'job': ('apis/batch/v1', 'jobs', True),
+    'certificate': ('apis/cert-manager.io/v1', 'certificates', True),
+    'challenge': ('apis/acme.cert-manager.io/v1', 'challenges', True),
 }
 SECRET = re.compile(r'(secret|password|passwd|token|api[_-]?key|credential|private[_-]?key)', re.I)
 SECRET_VALUE = re.compile(r'(?:^Bearer\s+|-----BEGIN .*PRIVATE KEY-----|^AKIA[0-9A-Z]{16}$|^sk-[A-Za-z0-9_-]{16,}|^eyJ[A-Za-z0-9_-]+\.eyJ)', re.I)

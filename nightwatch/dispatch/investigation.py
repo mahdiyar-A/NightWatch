@@ -8,15 +8,18 @@ lifecycle records the real stop reason.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 from typing import Awaitable, Callable
 
 from .. import metrics
 from ..agents.contracts import AgentEnv, FindingRef
+from ..analyzers import RecordingGateway, Signal, run_analyzers
 from ..models import SubAgentInput
 from ..synthesis import Report, StoredFinding, SynthesisOutput, build_report, load_findings, synthesize
 from ..triage import apply_plan_filters, triage_incident
 from ..telemetry import traced
+from ..verify import Verification, verify
 
 log = logging.getLogger("nightwatch.dispatch")
 
@@ -57,6 +60,21 @@ async def run_wave(env: AgentEnv, inputs: list[SubAgentInput], wave: int, incide
     return refs
 
 
+def _mode(env: AgentEnv, name: str, default: str) -> str:
+    m = str(getattr(env.settings, name, default) or default).lower()
+    return m if m in ("off", "shadow", "live") else default
+
+
+async def _analyze(env: AgentEnv, recorder: RecordingGateway, wave: int) -> list[Signal]:
+    """Deterministic analyzers over every record the tools have returned so far (no new tool calls).
+    run_analyzers never raises; the journal write is best effort."""
+    signals = run_analyzers(recorder.records)
+    await env.journal.append(env.run_id, "analyzers.signals", {
+        "wave": wave, "records": len(recorder.records),
+        "signals": [{"kind": s.kind, "strength": s.strength, "evidence_ids": list(s.evidence_ids)} for s in signals]})
+    return signals
+
+
 async def _partial_findings(env: AgentEnv, refs: list[FindingRef]) -> list[StoredFinding]:
     """Best available findings for a partial report: stored rows if the DB answers, else in-memory refs."""
     try:
@@ -76,12 +94,20 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
     waves_run = 0
     error_note: str | None = None
     services = [s for s in (services or []) if isinstance(s, str)]
+    # Every tool result the investigators (and the skeptic) receive is also recorded for the analyzers and
+    # the timeline verifier: same redacted output, no extra calls. Analyzer mode `off` skips the analyzers.
+    analyzer_mode = _mode(env, "analyzer_mode", "live")
+    recorder = RecordingGateway(env.gateway)
+    env = dataclasses.replace(env, gateway=recorder)
+    signals: list[Signal] = []
+    verification: Verification | None = None
 
     def report(findings: list[StoredFinding], unfinished: str | None) -> Report:
         try:
             return build_report(findings, decision, incident_brief=incident_brief, run_id=env.run_id,
                                 incident_id=env.incident_id, waves=waves_run, unfinished_reason=unfinished,
-                                error_note=error_note)
+                                error_note=error_note, signals=signals, verification=verification,
+                                analyzer_mode=analyzer_mode)
         except Exception:   # the builder must not be the thing that loses the run; ship a bare partial report
             log.exception("report builder failed")
             return Report(run_id=env.run_id, incident_id=env.incident_id, incident_brief=incident_brief[:2000],
@@ -97,7 +123,9 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
             used_ids |= {i.agent_id for i in inputs if i.agent_id}
             refs += await run_wave(env, inputs, wave, incident_brief, runner)
             waves_run = wave + 1
-            result = await synthesize(env, incident_brief, wave)                      # may raise -> partial report
+            if analyzer_mode != "off":
+                signals = await _analyze(env, recorder, wave)
+            result = await synthesize(env, incident_brief, wave, signals=signals)     # may raise -> partial report
             decision = result.decision
             if not decision.needs_more_research:
                 break
@@ -118,6 +146,12 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
             inputs = outcome.inputs
         final = await load_findings(env)
         rep = report(final, None)
+        # Verification runs on the finished report's leading hypothesis and can only lower its confidence.
+        # verify() never raises (except cancellation); its own errors become an `unverified` verdict.
+        verification = await verify(env, rep, final, recorder.records, incident_brief=incident_brief,
+                                    services=services, severity=severity)
+        if verification is not None:
+            rep = report(final, None)
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # noqa: BLE001 - ship what we have: a partial report beats losing stored findings
@@ -128,5 +162,6 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
         rep = report(await _partial_findings(env, refs), "error")
     await env.journal.append(env.run_id, "report.built", {
         "confidence": rep.confidence, "partial": rep.partial, "unfinished_reason": rep.unfinished_reason,
-        "hypotheses": len(rep.hypotheses), "not_checked": len(rep.not_checked), "waves": rep.waves})
+        "hypotheses": len(rep.hypotheses), "not_checked": len(rep.not_checked), "waves": rep.waves,
+        "signals": len(rep.signals), "verification": rep.verification.verdict if rep.verification else None})
     return rep

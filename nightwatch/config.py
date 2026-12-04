@@ -116,6 +116,11 @@ class Settings:
     corr_mode: str = "shadow"             # off | shadow | live
     recurrence_mode: str = "shadow"       # off | shadow | live
 
+    # --- independent checks on the conclusion (analyzers, skeptic + timeline verifier) ---
+    analyzer_mode: str = "live"           # off | shadow | live: code-detected signals cap confidence when ignored
+    verify_mode: str = "shadow"           # off | shadow | live: verification may only LOWER confidence
+    verify_max_seconds: int = 90
+
     # --- safety (P9) ---
     judge_timeout_s: int = 10
     org: str = "default"
@@ -179,6 +184,9 @@ class Settings:
             corr_group_cap=env_int("CORR_GROUP_CAP", d.corr_group_cap, 2, 500),
             corr_mode=mode("CORR_MODE", d.corr_mode),
             recurrence_mode=mode("RECURRENCE_MODE", d.recurrence_mode),
+            analyzer_mode=mode("ANALYZER_MODE", d.analyzer_mode),
+            verify_mode=mode("VERIFY_MODE", d.verify_mode),
+            verify_max_seconds=env_int("VERIFY_MAX_SECONDS", d.verify_max_seconds, 10, 300),
             judge_timeout_s=env_int("JUDGE_TIMEOUT_S", d.judge_timeout_s, 5, 60),
             org=env_str("NIGHTWATCH_ORG", d.org),
             llm_provider=env_str("LLM_PROVIDER", d.llm_provider).lower(),

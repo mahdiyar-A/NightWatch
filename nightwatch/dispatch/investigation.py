@@ -16,6 +16,7 @@ from .. import metrics
 from ..agents.contracts import AgentEnv, FindingRef
 from ..analyzers import RecordingGateway, Signal, run_analyzers
 from ..models import SubAgentInput
+from ..safety.output_rail import EVENT_KIND, security_notes
 from ..synthesis import Report, StoredFinding, SynthesisOutput, build_report, load_findings, synthesize
 from ..triage import apply_plan_filters, triage_incident
 from ..telemetry import traced
@@ -160,6 +161,10 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
         error_note = f"{type(exc).__name__}: {exc}"
         await env.journal.append(env.run_id, "dispatch.error", {"error": error_note[:500], "waves_run": waves_run})
         rep = report(await _partial_findings(env, refs), "error")
+    try:     # tripwire hits recorded by the gateway; a journal read failure must not cost the report
+        rep.security_notes = security_notes(await env.journal.events(env.run_id, EVENT_KIND))
+    except Exception:  # noqa: BLE001
+        log.warning("could not read injection tripwire events for run %s", env.run_id)
     await env.journal.append(env.run_id, "report.built", {
         "confidence": rep.confidence, "partial": rep.partial, "unfinished_reason": rep.unfinished_reason,
         "hypotheses": len(rep.hypotheses), "not_checked": len(rep.not_checked), "waves": rep.waves,

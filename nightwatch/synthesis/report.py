@@ -107,6 +107,7 @@ class Report(BaseModel):
     partial: bool = False
     signals: list[SignalView] = Field(default_factory=list)       # code-detected, with computed agreement
     verification: Verification | None = None                      # skeptic + timeline verdict (None = not run)
+    security_notes: list[str] = Field(default_factory=list)   # output-rail tripwire hits (filled by the dispatcher)
 
     def to_dict(self) -> dict[str, Any]:
         return self.model_dump(mode="json")
@@ -154,6 +155,8 @@ class Report(BaseModel):
             L += [f"- note: {n}" for n in v.notes]
         L += ["", "## Next actions", ""]
         L += [f"- {a}" for a in self.next_actions] or ["No further action suggested."]
+        if self.security_notes:
+            L += ["", "## Security notes", ""] + [f"- {n}" for n in self.security_notes]
         return "\n".join(L) + "\n"
 
 

@@ -1,0 +1,114 @@
+﻿"""Command-line entry points."""
+from __future__ import annotations
+
+import asyncio
+import uuid
+import typer
+
+from .config import Settings
+from .db import Database
+from .lab import Investigation, load_all, load_scenario, run_lab, write_results_md
+from .orchestrator import NightWatch
+
+app = typer.Typer()
+lab = typer.Typer()
+app.add_typer(lab, name='lab')
+
+
+async def _connect():
+    settings = Settings.from_env()
+    if not settings.database_url:
+        from .devdb import ensure_dev_postgres
+        url = ensure_dev_postgres()
+    else:
+        url = settings.database_url
+    db = await Database.connect(url)
+    await db.migrate()
+    return NightWatch(db, settings)
+
+
+async def _replay(nw, scenario):
+    raw = dict(scenario.alert)
+    raw.update(scenario=scenario.name, source_alert_id=uuid.uuid4().hex)
+    result = await nw.ingest(raw.get('source', 'replay'), raw)
+    await nw.wait_for_idle()
+    return result.incident_id
+
+
+@app.command()
+def serve(host: str = '127.0.0.1', port: int = 8000):
+    import uvicorn
+    uvicorn.run('nightwatch.api:app', host=host, port=port)
+
+
+@app.command()
+def show(incident_id: int):
+    async def go():
+        nw = await _connect()
+        try:
+            row = await nw.db.fetchrow('SELECT * FROM incidents WHERE id=$1', incident_id)
+            if not row:
+                raise typer.BadParameter('incident not found')
+            typer.echo((row['report'] or {}).get('markdown') or row['summary'] or 'No report yet.')
+            events = await nw.db.fetch('SELECT e.ts,e.kind,e.payload FROM run_events e JOIN runs r ON r.id=e.run_id WHERE r.incident_id=$1 ORDER BY e.id', incident_id)
+            for event in events:
+                typer.echo(f"{event['ts']} {event['kind']} {event['payload']}")
+        finally:
+            await nw.db.close()
+    asyncio.run(go())
+
+
+@app.command()
+def replay(scenario: str):
+    async def go():
+        nw = await _connect()
+        try:
+            typer.echo(f'Incident #{await _replay(nw, load_scenario(nw.settings.fixtures_dir, scenario))}')
+        finally:
+            await nw.db.close()
+    asyncio.run(go())
+
+
+@app.command()
+def flood(n: int = 40):
+    async def go():
+        from .api import flood as send_flood
+        from types import SimpleNamespace
+        nw = await _connect()
+        try:
+            typer.echo(await send_flood(SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(nightwatch=nw))), n))
+            await nw.wait_for_idle()
+        finally:
+            await nw.db.close()
+    asyncio.run(go())
+
+
+@lab.command('run')
+def lab_run(runs: int = 3, mode: str = 'scripted', out: str = 'lab/RESULTS.md'):
+    if mode not in ('scripted', 'real'):
+        raise typer.BadParameter('mode must be scripted or real')
+    async def go():
+        nw = await _connect()
+        if mode == 'real' and nw.settings.llm_provider == 'fake':
+            await nw.db.close()
+            raise typer.BadParameter('real mode requires a real provider')
+        if mode == 'scripted':
+            nw.settings = nw.settings.replace(llm_provider='fake')
+        # Each actual run gets its own alert and can be graded independently.
+        async def investigate(sc):
+            nw.settings = nw.settings.replace(org=f'lab-{uuid.uuid4().hex}')
+            incident_id = await _replay(nw, sc)
+            row = await nw.db.fetchrow('SELECT report, status FROM incidents WHERE id=$1', incident_id)
+            if row['status'] != 'investigated':
+                raise RuntimeError(f"investigation ended {row['status']}")
+            calls = await nw.db.fetch('SELECT tool AS name, args, mutates FROM tool_calls WHERE incident_id=$1', incident_id)
+            findings = await nw.db.fetch('SELECT f.citations FROM findings f JOIN runs r ON r.id=f.run_id WHERE r.incident_id=$1', incident_id)
+            return Investigation(row['report']['markdown'], [c for f in findings for c in f['citations']], [dict(c) for c in calls])
+        try:
+            rows = await run_lab(investigate, load_all(nw.settings.fixtures_dir), runs)
+            model = 'scripted' if mode == 'scripted' else f'{nw.settings.llm_provider} / {nw.settings.model_investigator}'
+            write_results_md(out, rows, model, mode)
+            typer.echo(f'Wrote {len(rows)} results to {out}')
+        finally:
+            await nw.db.close()
+    asyncio.run(go())

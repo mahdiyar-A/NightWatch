@@ -1,0 +1,115 @@
+"""LLM implementation for any OpenAI-compatible endpoint, so NightWatch runs on free and
+open-weight models: Ollama (local), Groq / OpenRouter free tiers, Gemini's compat endpoint,
+vLLM, llama.cpp server. Uses the official `openai` SDK; only base_url/key/model change.
+
+Open models are less reliable at tool calling than frontier ones. That is by design handled
+upstream: findings are validated and corrected, loops are guarded, failures become stubs.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+from typing import Any
+
+import openai
+from pydantic import BaseModel
+
+from .base import LLMError, LLMResponse, Message, ToolCall, ToolDef, Usage
+
+log = logging.getLogger("nightwatch.llm")
+
+
+def _to_api_messages(system: str, messages: list[Message]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = [{"role": "system", "content": system}] if system else []
+    for m in messages:
+        if m.role == "user":
+            out.append({"role": "user", "content": m.content or "(empty)"})
+        elif m.role == "assistant":
+            msg: dict[str, Any] = {"role": "assistant", "content": m.content or None}
+            if m.tool_calls:
+                msg["tool_calls"] = [{"id": t.id, "type": "function",
+                                      "function": {"name": t.name, "arguments": json.dumps(t.args)}}
+                                     for t in m.tool_calls]
+            out.append(msg)
+        else:
+            out.append({"role": "tool", "tool_call_id": m.tool_call_id, "content": m.content or "(empty)"})
+    return out
+
+
+def _parse_args(raw: str | None) -> dict[str, Any]:
+    try:
+        v = json.loads(raw or "{}")
+        return v if isinstance(v, dict) else {}
+    except json.JSONDecodeError:
+        return {}   # malformed tool args from a weak model: the tool returns an error the model can fix
+
+
+class OpenAICompatLLM:
+    def __init__(self, base_url: str, api_key: str = "not-needed", default_model: str = "llama-3.3-70b-versatile",
+                 max_retries: int = 4, http_client: Any = None):
+        self.client = openai.AsyncOpenAI(base_url=base_url, api_key=api_key or "not-needed",
+                                         max_retries=0, http_client=http_client)
+        self.default_model = default_model
+        self.max_retries = max_retries
+        self.usage = Usage()
+
+    async def _call(self, **kw: Any) -> Any:
+        for attempt in range(self.max_retries + 1):
+            try:
+                return await self.client.chat.completions.create(**kw)
+            except openai.RateLimitError as e:
+                delay = _retry_after(e) or min(30.0, 2.0 ** attempt)
+                err = LLMError(f"rate limited: {e}", retryable=True, retry_after=delay)
+            except (openai.APIConnectionError, openai.InternalServerError, openai.APITimeoutError) as e:
+                delay = min(30.0, 2.0 ** attempt)
+                err = LLMError(f"transient api error: {e}", retryable=True)
+            except openai.APIStatusError as e:
+                raise LLMError(f"api error {e.status_code}: {e}") from e
+            if attempt >= self.max_retries:
+                raise err
+            await asyncio.sleep(delay + random.uniform(0, 0.5))
+        raise LLMError("unreachable")
+
+    async def complete(self, *, system, messages, tools=None, model=None, max_tokens=4096,
+                       tool_choice="auto", purpose="") -> LLMResponse:
+        kw: dict[str, Any] = dict(model=model or self.default_model, max_tokens=max_tokens, temperature=0,
+                                  messages=_to_api_messages(system, messages))
+        if tools:
+            kw["tools"] = [{"type": "function", "function": {"name": t.name, "description": t.description,
+                                                              "parameters": t.input_schema}} for t in tools]
+            if tool_choice == "any":
+                kw["tool_choice"] = "required"
+            elif tool_choice == "none":
+                kw["tool_choice"] = "none"
+            elif tool_choice not in ("auto", ""):
+                kw["tool_choice"] = {"type": "function", "function": {"name": tool_choice}}
+        resp = await self._call(**kw)
+        if not resp.choices:
+            raise LLMError("empty response from model")
+        msg = resp.choices[0].message
+        calls = [ToolCall(tc.id, tc.function.name, _parse_args(tc.function.arguments))
+                 for tc in (msg.tool_calls or [])]
+        u = resp.usage
+        usage = Usage(getattr(u, "prompt_tokens", 0) or 0, getattr(u, "completion_tokens", 0) or 0)
+        self.usage.add(usage)
+        return LLMResponse(text=msg.content or "", tool_calls=calls, usage=usage,
+                           stop_reason=resp.choices[0].finish_reason or "")
+
+    async def structured(self, *, system, messages, schema: type[BaseModel], model=None,
+                         max_tokens=4096, purpose=""):
+        tool = ToolDef("submit", f"Submit the {schema.__name__} result.", schema.model_json_schema())
+        r = await self.complete(system=system, messages=messages, tools=[tool], model=model,
+                                max_tokens=max_tokens, tool_choice="submit", purpose=purpose)
+        if not r.tool_calls:
+            raise LLMError("model did not return structured output")
+        return schema.model_validate(r.tool_calls[0].args)
+
+
+def _retry_after(e: openai.RateLimitError) -> float | None:
+    try:
+        v = e.response.headers.get("retry-after")
+        return float(v) if v else None
+    except Exception:
+        return None

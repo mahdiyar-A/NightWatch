@@ -106,7 +106,9 @@ class Settings:
     org: str = "default"
 
     # --- models (ids live here, never in code paths) ---
-    llm_provider: str = "fake"            # fake | anthropic
+    llm_provider: str = "fake"            # fake | anthropic | openai (any OpenAI-compatible endpoint)
+    llm_base_url: str = ""                # e.g. http://localhost:11434/v1 (Ollama), https://api.groq.com/openai/v1
+    llm_api_key: str = ""                 # for openai-compatible endpoints (never logged)
     model_triage: str = "claude-sonnet-5-5"
     model_investigator: str = "claude-sonnet-5-5"
     model_synthesis: str = "claude-opus-5-5"
@@ -163,6 +165,8 @@ class Settings:
             judge_timeout_s=env_int("JUDGE_TIMEOUT_S", d.judge_timeout_s, 5, 60),
             org=env_str("NIGHTWATCH_ORG", d.org),
             llm_provider=env_str("LLM_PROVIDER", d.llm_provider).lower(),
+            llm_base_url=env_str("LLM_BASE_URL", d.llm_base_url),
+            llm_api_key=env_str("LLM_API_KEY", d.llm_api_key),
             model_triage=env_str("MODEL_TRIAGE", d.model_triage),
             model_investigator=env_str("MODEL_INVESTIGATOR", d.model_investigator),
             model_synthesis=env_str("MODEL_SYNTHESIS", d.model_synthesis),

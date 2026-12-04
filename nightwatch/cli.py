@@ -84,7 +84,9 @@ def flood(n: int = 40):
 
 
 @lab.command('run')
-def lab_run(runs: int = 3, mode: str = 'scripted', out: str = 'lab/RESULTS.md'):
+def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
+    # Scripted results never share a file with real-model results, so they cannot be mistaken for them.
+    out = out or ('lab/RESULTS.md' if mode == 'real' else 'lab/RESULTS.scripted.md')
     if mode not in ('scripted', 'real'):
         raise typer.BadParameter('mode must be scripted or real')
     async def go():

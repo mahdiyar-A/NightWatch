@@ -1,0 +1,77 @@
+name: lab-real
+# Real-model fault-lab run. Manual or weekly; never part of the pull-request gate and never commits numbers: the
+# markdown goes to the job summary and an artifact, and a person decides what to publish. Failures are results.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model id sent to the provider (for example llama-3.3-70b-versatile on Groq)
+        required: true
+        default: llama-3.3-70b-versatile
+      runs:
+        description: Repeats per scenario
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        required: true
+        default: "3"
+      tier:
+        description: Only scenarios of this tier (easy, medium, hard); empty runs all
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 5 * * 1"
+jobs:
+  lab-real:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: nightwatch, POSTGRES_DB: nightwatch }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:nightwatch@localhost:5432/nightwatch
+      LAB_MODEL: ${{ inputs.model || 'llama-3.3-70b-versatile' }}
+      LAB_RUNS: ${{ inputs.runs || '3' }}
+      LAB_TIER: ${{ inputs.tier || '' }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -e ".[dev]"
+      - name: Choose the provider from the secrets that are set
+        run: |
+          if [ -n "$GROQ_API_KEY" ]; then
+            echo "LLM_BASE_URL=https://api.groq.com/openai/v1" >> "$GITHUB_ENV"
+            echo "LLM_API_KEY=$GROQ_API_KEY" >> "$GITHUB_ENV"
+          elif [ -n "$OPENROUTER_API_KEY" ]; then
+            echo "LLM_BASE_URL=https://openrouter.ai/api/v1" >> "$GITHUB_ENV"
+            echo "LLM_API_KEY=$OPENROUTER_API_KEY" >> "$GITHUB_ENV"
+          else
+            echo "No GROQ_API_KEY or OPENROUTER_API_KEY secret is set; nothing to run." >&2
+            exit 1
+          fi
+          {
+            echo "LLM_PROVIDER=openai"
+            echo "MODEL_TRIAGE=$LAB_MODEL"
+            echo "MODEL_INVESTIGATOR=$LAB_MODEL"
+            echo "MODEL_SYNTHESIS=$LAB_MODEL"
+            echo "MODEL_CHEAP=$LAB_MODEL"
+          } >> "$GITHUB_ENV"
+      - run: nightwatch lab run --mode real --runs "$LAB_RUNS" --tier "$LAB_TIER" --json lab/real.json --out lab/RESULTS.real.md
+      - name: Publish to the job summary
+        if: always()
+        run: |
+          if [ -f lab/RESULTS.real.md ]; then cat lab/RESULTS.real.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-real
+          path: |
+            lab/real.json
+            lab/RESULTS.real.md

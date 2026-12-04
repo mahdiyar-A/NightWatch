@@ -2,13 +2,17 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import uuid
+from typing import Optional
 import typer
 
 from .config import Settings
 from .db import Database
-from .lab import Investigation, load_all, load_scenario, run_lab, write_results_md
+from .lab import Investigation, load_all, load_scenario, run_lab, write_results_json, write_results_md
+from .lab.results import build_meta
+from .lab.wire import wire_transport
 from .orchestrator import NightWatch
 
 app = typer.Typer()
@@ -85,12 +89,23 @@ def flood(n: int = 40):
 
 
 @lab.command('run')
-def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
+def lab_run(runs: int = 3, mode: str = 'scripted', out: str = '', transport: str = 'direct',
+            json_out: str = typer.Option('', '--json', help='also write machine-readable results to this path'),
+            tier: str = typer.Option('', help='only scenarios of this tier (easy|medium|hard)'),
+            scenario: list[str] = typer.Option([], '--scenario', help='only this scenario (repeatable)'),
+            blind: bool = typer.Option(False, help='real mode: judge again on a report with names stripped'),
+            price_in: Optional[float] = typer.Option(None, '--price-in', help='USD per million input tokens'),
+            price_out: Optional[float] = typer.Option(None, '--price-out', help='USD per million output tokens')):
     # Scripted results never share a file with real-model results, so they cannot be mistaken for them.
-    out = out or ('lab/RESULTS.md' if mode == 'real' else 'lab/RESULTS.scripted.md')
+    suffix = '' if transport == 'direct' else '.wire'
+    out = out or (f'lab/RESULTS{suffix}.md' if mode == 'real' else f'lab/RESULTS.scripted{suffix}.md')
     os.environ['NIGHTWATCH_ALLOW_FIXTURES'] = '1'    # the lab replays fixture scenarios, with a real model in real mode
     if mode not in ('scripted', 'real'):
         raise typer.BadParameter('mode must be scripted or real')
+    if transport not in ('direct', 'wire'):
+        raise typer.BadParameter('transport must be direct or wire')
+    if blind and mode != 'real':
+        raise typer.BadParameter('--blind needs a real judge model (mode real)')
     async def go():
         nw = await _connect()
         if mode == 'real' and nw.settings.scripted:
@@ -109,15 +124,46 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
             findings = await nw.db.fetch('SELECT f.citations FROM findings f JOIN runs r ON r.id=f.run_id WHERE r.incident_id=$1', incident_id)
             tok = await nw.db.fetch("SELECT payload FROM run_events e JOIN runs r ON r.id=e.run_id WHERE r.incident_id=$1 AND e.kind='llm.usage'", incident_id)
             usage = {'input_tokens': sum(t['payload'].get('input_tokens', 0) for t in tok), 'output_tokens': sum(t['payload'].get('output_tokens', 0) for t in tok)}
-            return Investigation(row['report']['markdown'], [c for f in findings for c in f['citations']], [dict(c) for c in calls], usage)
+            report = row['report']
+            # Cost only from a price the caller states; a missing price leaves cost unknown rather than zero.
+            cost = ((usage['input_tokens'] * (price_in or 0.0) + usage['output_tokens'] * (price_out or 0.0)) / 1e6
+                    if price_in is not None or price_out is not None else None)
+            return Investigation(report['markdown'], [c for f in findings for c in f['citations']], [dict(c) for c in calls], usage,
+                                 report.get('confidence'), [h.get('strength') for h in report.get('hypotheses', [])], cost)
         try:
-            rows = await run_lab(investigate, load_all(nw.settings.fixtures_dir), runs)
+            scenarios = [sc for sc in load_all(nw.settings.fixtures_dir)
+                         if (not scenario or sc.name in scenario) and (not tier or sc.truth.tier == tier)]
+            if not scenarios:
+                raise typer.BadParameter('no scenario matches --scenario/--tier')
+            judge = await nw._shared_llm() if blind else None
+            with (wire_transport(nw.settings.fixtures_dir) if transport == 'wire' else contextlib.nullcontext()):
+                rows = await run_lab(investigate, scenarios, runs, llm=judge, blind=blind)
             model = 'scripted' if mode == 'scripted' else (f'router ({nw.settings.models_config})' if nw.settings.models_config else f'{nw.settings.llm_provider} / {nw.settings.model_investigator}')
-            write_results_md(out, rows, model, mode)
+            write_results_md(out, rows, model, mode, transport=transport)
+            if json_out:
+                write_results_json(json_out, rows, build_meta(model, mode, transport, runs))
+            passed = sum(r.passed for r in rows)
             typer.echo(f'Wrote {len(rows)} results to {out}')
+            typer.echo(f'{passed}/{len(rows)} runs passed ' + ('through the Prometheus/Loki/Kubernetes/GitHub wire protocols' if transport == 'wire' else 'reading fixtures directly'))
         finally:
             await nw.db.close()
     asyncio.run(go())
+
+
+@lab.command('compare')
+def lab_compare(baseline: str = typer.Option(..., '--baseline'), current: str = typer.Option(..., '--current'),
+                max_drop: float = typer.Option(0.0, help='passes a scenario may lose before the gate fails'),
+                allow_missing: bool = typer.Option(False, help='baseline scenarios absent from current are not failures')):
+    """Regression gate: exit 1 if any scenario passes fewer runs, gains confidently-wrong runs, or loses coverage."""
+    from .lab.compare import CompareError, compare, load_results, write_step_summary
+    try:
+        result = compare(load_results(baseline), load_results(current), max_drop=max_drop, allow_missing=allow_missing)
+    except CompareError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(2)
+    typer.echo(result.markdown())
+    write_step_summary(result)
+    raise typer.Exit(0 if result.ok else 1)
 
 
 @app.command()

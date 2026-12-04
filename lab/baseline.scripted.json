@@ -1,0 +1,377 @@
+{
+  "schema_version": 1,
+  "meta": {
+    "transport": "direct",
+    "date_utc": "2026-12-04T19:31:06Z",
+    "git_sha": "0afdc04",
+    "model": "scripted",
+    "mode": "scripted",
+    "runs": 1
+  },
+  "scenarios": [
+    {
+      "name": "bad_deploy",
+      "tier": "medium",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.9686977999954252,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.969,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cpu_throttling",
+      "tier": "medium",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.33416749999742024,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.334,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "crash_loop_bad_config",
+      "tier": "easy",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.2868488000094658,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.287,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "db_pool_exhausted",
+      "tier": "hard",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.4028842999978224,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.403,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "dependency_timeout",
+      "tier": "medium",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.4017383000027621,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.402,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "disk_full",
+      "tier": "hard",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.33976389998861123,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.34,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "dns_failure",
+      "tier": "easy",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.2901614000002155,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.29,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "expired_certificate",
+      "tier": "medium",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.289189000002807,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.289,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "image_pull_backoff",
+      "tier": "easy",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.27064999999129213,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.271,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "no_endpoints",
+      "tier": "easy",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.28445610000926536,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.284,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "oom_killed",
+      "tier": "easy",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.27432530000805855,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.274,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "rate_limited_upstream",
+      "tier": "medium",
+      "pass_at_1": 1.0,
+      "pass_hat_k": 1.0,
+      "median_runtime_s": 0.28578180000477005,
+      "median_tokens": 0,
+      "coverage": 1.0,
+      "confidently_wrong": 0,
+      "cost_usd": null,
+      "runs": [
+        {
+          "passed": true,
+          "root_cause_ok": true,
+          "evidence_missing": [],
+          "forbidden_calls": [],
+          "coverage": 1.0,
+          "confidence": "moderate",
+          "calibration": "ok",
+          "blind_agrees": null,
+          "runtime_s": 0.286,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": null,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "passed": 12,
+    "runs": 12,
+    "pass_at_1": 1.0,
+    "pass_hat_k": 1.0,
+    "confidently_wrong": 0,
+    "cost_usd": null
+  },
+  "tiers": {
+    "easy": {
+      "scenarios": 5,
+      "runs": 5,
+      "passed": 5,
+      "pass_at_1": 1.0
+    },
+    "hard": {
+      "scenarios": 2,
+      "runs": 2,
+      "passed": 2,
+      "pass_at_1": 1.0
+    },
+    "medium": {
+      "scenarios": 5,
+      "runs": 5,
+      "passed": 5,
+      "pass_at_1": 1.0
+    }
+  }
+}

@@ -69,7 +69,7 @@ class StoredFinding:
             meta = yaml.safe_load(parts[0])
         except Exception:
             return []
-        items = meta.get("follow_ups_suggested") if isinstance(meta, dict) else None
+        items = meta.get("next_checks") if isinstance(meta, dict) else None
         return [one_line(x, 200) for x in items if isinstance(x, (str, int, float))] if isinstance(items, list) else []
 
     @classmethod

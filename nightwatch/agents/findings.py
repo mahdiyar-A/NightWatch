@@ -16,9 +16,9 @@ from ..models import FINDING_STATUSES, FINDING_STRENGTHS
 from ..util import split_frontmatter
 
 REQUIRED_KEYS = ("agent_id", "purpose", "status", "tools_used", "citations",
-                 "self_assessed_strength", "follow_ups_suggested")
-LIST_KEYS = ("tools_used", "citations", "follow_ups_suggested")
-REQUIRED_SECTIONS = ("Summary", "Evidence", "Reasoning", "What I ruled out")
+                 "self_confidence", "next_checks")
+LIST_KEYS = ("tools_used", "citations", "next_checks")
+REQUIRED_SECTIONS = ("Summary", "Evidence", "Reasoning", "Eliminated")
 RUNTIME_KEYS = ("run_id", "incident_id")       # owned by the runtime, stripped from model output
 STUB_ERROR_MAX = 500
 
@@ -32,8 +32,8 @@ purpose: <one line: what you were asked to find out>
 status: succeeded | inconclusive | failed
 tools_used: [<tool names you called>]
 citations: [<record ids copied from tool results>]
-self_assessed_strength: strong | moderate | weak | inconclusive
-follow_ups_suggested: [<short strings; may be empty>]
+self_confidence: strong | moderate | weak | inconclusive
+next_checks: [<short strings; may be empty>]
 ---
 ## Summary
 <2-4 sentences: what you found>
@@ -41,7 +41,7 @@ follow_ups_suggested: [<short strings; may be empty>]
 <each fact with the record id it came from>
 ## Reasoning
 <how the evidence supports your conclusion>
-## What I ruled out
+## Eliminated
 <hypotheses you checked and why they do not hold>
 """
 
@@ -137,11 +137,11 @@ def validate_findings(text: str, *, allowed_statuses: Iterable[str] | None = Non
     # first and report a correctable validation error instead of crashing.
     if status is not None and (not isinstance(status, str) or status not in allowed):
         errors.append(f"`status` must be one of {sorted(allowed)} (got {status!r})")
-    strength = meta.get("self_assessed_strength")
+    strength = meta.get("self_confidence")
     if strength is not None and (not isinstance(strength, str) or strength not in FINDING_STRENGTHS):
-        errors.append(f"`self_assessed_strength` must be one of {sorted(FINDING_STRENGTHS)} (got {strength!r})")
+        errors.append(f"`self_confidence` must be one of {sorted(FINDING_STRENGTHS)} (got {strength!r})")
     if strength in ("strong", "moderate") and "citations" in lists and not lists["citations"]:
-        errors.append(f"`self_assessed_strength: {strength}` requires at least one citation (a record id "
+        errors.append(f"`self_confidence: {strength}` requires at least one citation (a record id "
                       "copied from a tool result); lower the strength or cite evidence")
 
     present = _sections(body)
@@ -184,11 +184,11 @@ def make_stub(*, run_id: int, incident_id: int, agent_id: str, purpose: str, sta
         "run_id": run_id, "incident_id": incident_id, "agent_id": agent_id,
         "purpose": one_line(purpose, 300) or "(not stated)", "status": status,
         "tools_used": list(tools_used or []), "citations": [],
-        "self_assessed_strength": "inconclusive",
-        "follow_ups_suggested": ["Re-run this branch or check it manually; this investigator produced no finding."],
+        "self_confidence": "inconclusive",
+        "next_checks": ["Re-run this branch or check it manually; this investigator produced no finding."],
     }
     body = (f"## Summary\nNo finding was produced by this investigator ({status}): {err}\n"
             "## Evidence\nNone recorded.\n"
             "## Reasoning\nThe branch ended before a validated finding was written, so no conclusion is drawn.\n"
-            "## What I ruled out\nNothing; treat this branch as not checked.\n")
+            "## Eliminated\nNothing; treat this branch as not checked.\n")
     return render_document(meta, body)

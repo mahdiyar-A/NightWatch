@@ -283,7 +283,7 @@ def build_report(
 
     ruled = list(dict.fromkeys(
         [one_line(x, 300) for x in dec.ruled_out if str(x).strip()] +
-        [one_line(ln.lstrip("-* ").strip(), 300) for f in usable for ln in f.section("What I ruled out").split("\n")
+        [one_line(ln.lstrip("-* ").strip(), 300) for f in usable for ln in f.section("Eliminated").split("\n")
          if ln.strip() and not ln.strip().startswith("(")]))[:MAX_LIST]
 
     actions = [one_line(a, 300) for a in dec.next_actions if str(a).strip()]

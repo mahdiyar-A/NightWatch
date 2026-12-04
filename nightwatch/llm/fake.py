@@ -2,7 +2,7 @@
 
     llm = FakeLLM([
         LLMResponse(tool_calls=[ToolCall("1", "logs_query", {...})]),
-        ToolCallScript("write_findings", {"body": "..."}),
+        ToolCallScript("submit_findings", {"body": "..."}),
         Exception("boom"),                      # raised on that turn
     ])
     llm = FakeLLM(responder=lambda req: ...)    # called when the queue is empty

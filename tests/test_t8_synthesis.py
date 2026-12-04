@@ -41,8 +41,8 @@ class Registry:
 def doc(agent, status, strength, cites, summary="Summary line.", ruled="- ruled out the cache", follow=()):
     fu = "\n".join(f"  - {f}" for f in follow)
     return (f"---\nagent_id: {agent}\npurpose: p\nstatus: {status}\ntools_used: [logs_query]\ncitations: {cites}\n"
-            f"self_assessed_strength: {strength}\nfollow_ups_suggested:{(chr(10) + fu) if fu else ' []'}\n---\n"
-            f"## Summary\n{summary}\n## Evidence\n- e\n## Reasoning\n- r\n## What I ruled out\n{ruled}\n")
+            f"self_confidence: {strength}\nnext_checks:{(chr(10) + fu) if fu else ' []'}\n---\n"
+            f"## Summary\n{summary}\n## Evidence\n- e\n## Reasoning\n- r\n## Eliminated\n{ruled}\n")
 
 
 async def put_finding(db, run_id, wave, agent, role, status, strength, cites=(), body="auto", error=None, uri="auto"):

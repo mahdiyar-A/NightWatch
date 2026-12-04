@@ -25,8 +25,8 @@ purpose: why is checkout-api restarting
 status: succeeded
 tools_used: [logs_query]
 citations: [log-002]
-self_assessed_strength: strong
-follow_ups_suggested: []
+self_confidence: strong
+next_checks: []
 ---
 ## Summary
 Container OOMKilled at its 256Mi limit.
@@ -34,7 +34,7 @@ Container OOMKilled at its 256Mi limit.
 log-002: container killed reason=OOMKilled.
 ## Reasoning
 Exit code 137 and the limit match the restart loop.
-## What I ruled out
+## Eliminated
 A bad deploy: no deploy record changes the memory limit.
 """
 

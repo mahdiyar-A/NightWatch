@@ -144,8 +144,8 @@ purpose: inspect alerts
 status: succeeded
 tools_used: [logs]
 citations: [record-1]
-self_assessed_strength: strong
-follow_ups_suggested: []
+self_confidence: strong
+next_checks: []
 ---
 ## Summary
 Observed errors.
@@ -153,7 +153,7 @@ Observed errors.
 record-1
 ## Reasoning
 Errors increased.
-## What I ruled out
+## Eliminated
 Nothing.
 '''
 
@@ -173,7 +173,7 @@ MUTATIONS = [
     VALID.replace('purpose:', 'renamed_purpose:'),
     VALID.replace('status: succeeded', 'status: succeeded\nstatus: failed'),
     VALID.replace('status: succeeded', 'status: [succeeded]'),
-    VALID.replace('self_assessed_strength: strong', 'self_assessed_strength: {bad: value}'),
+    VALID.replace('self_confidence: strong', 'self_confidence: {bad: value}'),
     VALID.replace('citations: [record-1]', 'citations: scalar'),
     VALID.replace('tools_used: [logs]', 'tools_used: &a [*a]'),
     VALID.replace('tools_used: [logs]', 'tools_used: *missing'),

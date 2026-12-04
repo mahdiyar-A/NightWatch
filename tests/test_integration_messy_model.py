@@ -9,7 +9,7 @@ from nightwatch.orchestrator import NightWatch
 def hostile_prose(req):
     if req.schema is not None:
         raise LLMError("structured output refused")
-    return text_response("I think it is DNS. No tools needed.")      # never calls write_findings
+    return text_response("I think it is DNS. No tools needed.")      # never calls submit_findings
 
 
 def always_rate_limited(req):

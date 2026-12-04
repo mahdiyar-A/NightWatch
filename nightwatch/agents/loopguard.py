@@ -3,8 +3,8 @@
 Pure code. It wraps a COPY of the tool output (the stored/audited result is untouched) and only ever
 APPENDS text, so the model still sees the real result. It never wraps the terminal tool.
 Escalation per tool, counted over consecutive empty/error results:
-    >= SOFT_AT : soft "pivot or write_findings" nudge
-    >= HARD_AT : hard "your next call MUST be write_findings"; the runner also narrows the tool list
+    >= SOFT_AT : soft "pivot or submit_findings" nudge
+    >= HARD_AT : hard "your next call MUST be submit_findings"; the runner also narrows the tool list
 A good result resets that tool's counter.
 """
 from __future__ import annotations
@@ -15,10 +15,10 @@ from typing import Any
 SOFT_AT = 3
 HARD_AT = 5
 
-SOFT_WARNING = ("[loop guard] This tool has now returned nothing useful {n} times in a row. Change approach: "
-                "use a different tool, widen or correct the arguments, or call write_findings with what you have.")
-HARD_WARNING = ("[loop guard] STOP: {n} consecutive empty or failed results from this tool. "
-                "Your next call MUST be write_findings (use status inconclusive if you have no evidence).")
+SOFT_WARNING = ("[NIGHTWATCH-GUARD] This tool has now returned nothing useful {n} times in a row. Change approach: "
+                "use a different tool, widen or correct the arguments, or call submit_findings with what you have.")
+HARD_WARNING = ("[NIGHTWATCH-GUARD] STOP: {n} consecutive empty or failed results from this tool. "
+                "Your next call MUST be submit_findings (use status inconclusive if you have no evidence).")
 
 
 def is_empty_result(content: str, is_error: bool = False) -> bool:

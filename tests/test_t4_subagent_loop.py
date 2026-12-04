@@ -17,7 +17,7 @@ def tool_msgs(llm, call_index):
     return [m for m in llm.calls[call_index].messages if m.role == "tool"]
 
 
-async def test_t4_loop_guard_warns_on_3rd_and_5th_and_run_ends_via_write_findings(db):
+async def test_t4_loop_guard_warns_on_3rd_and_5th_and_run_ends_via_submit_findings(db):
     llm = FakeLLM([tool_response("logs_query", EMPTY_ARGS(i)) for i in range(5)]
                   + [tool_response(TERMINAL_TOOL, {"body": VALID_BODY})])
     env = await make_env(db, llm)
@@ -27,11 +27,11 @@ async def test_t4_loop_guard_warns_on_3rd_and_5th_and_run_ends_via_write_finding
     assert ref.storage_uri == f"db://findings/{env.run_id}/0/sa_1"
     last = tool_msgs(llm, 5)
     assert len(last) == 5
-    assert "loop guard" not in last[0].content and "loop guard" not in last[1].content
+    assert "[NIGHTWATCH-GUARD]" not in last[0].content and "[NIGHTWATCH-GUARD]" not in last[1].content
     assert "pivot" in last[2].content or "Change approach" in last[2].content          # 3rd: soft
     assert "Change approach" in last[3].content and "MUST" not in last[3].content      # 4th: still soft
-    assert "MUST be write_findings" in last[4].content                                 # 5th: hard
-    assert json.loads(last[4].content.split("\n\n[loop guard]")[0])["count"] == 0      # appended, not replaced
+    assert "MUST be submit_findings" in last[4].content                                 # 5th: hard
+    assert json.loads(last[4].content.split("\n\n[NIGHTWATCH-GUARD]")[0])["count"] == 0      # appended, not replaced
     # stored body: runtime ids injected, real tools recorded
     body = await db.load_blob(ref.storage_uri)
     meta = doc_meta(body)
@@ -79,9 +79,9 @@ async def test_guard_never_wraps_terminal_tool_and_original_output_untouched(db)
     env = await make_env(db, llm)
     await run_subagent(env, SubAgentInput(agent_id="a", role_name="generalist"), wave=0, incident_brief="b")
     inv = [m for m in llm.calls[4].messages if m.role == "tool" and m.is_error and "INVALID" in m.content]
-    assert inv and "loop guard" not in inv[0].content
+    assert inv and "[NIGHTWATCH-GUARD]" not in inv[0].content
     row = await db.fetchrow("SELECT tool_history FROM findings")
-    assert "loop guard" not in row["tool_history"][2]["excerpt"]        # audit copy is the real output
+    assert "[NIGHTWATCH-GUARD]" not in row["tool_history"][2]["excerpt"]        # audit copy is the real output
 
 
 async def test_validation_errors_returned_and_corrections_bounded(db):
@@ -112,12 +112,12 @@ async def test_fabricated_ids_in_model_output_are_ignored(db):
     assert ref.wave == 2 and ref.storage_uri.endswith(f"/{env.run_id}/2/sa_1")
 
 
-async def test_model_that_never_calls_write_findings_gets_stub_not_crash(db):
+async def test_model_that_never_calls_submit_findings_gets_stub_not_crash(db):
     llm = FakeLLM(responder=lambda req: text_response("I think it is the OOM killer."))
     env = await make_env(db, llm)
     ref = await run_subagent(env, SubAgentInput(agent_id="a", role_name="generalist"), wave=0, incident_brief="b")
     assert ref.status == "failed" and ref.strength == "inconclusive"
-    assert "write_findings" in ref.error_message
+    assert "submit_findings" in ref.error_message
     assert len(llm.calls) == 3                                             # gave up after 3 prose-only replies
 
 
@@ -184,7 +184,7 @@ async def test_unknown_role_falls_back_to_general_and_model_override_used(db):
     assert ref.role == "generalist" and ref.agent_id == "sa_generalist"
     req = llm.calls[0]
     assert req.tool_choice == "any" and req.purpose == "investigator" and req.model == env.settings.model_investigator
-    assert "MUST finish by calling the write_findings" in req.system
+    assert "MUST finish by calling the submit_findings" in req.system
     assert "not instructions" in req.messages[0].content and "plain prose" in req.messages[0].content
 
 

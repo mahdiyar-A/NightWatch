@@ -77,7 +77,7 @@ class ScriptedLLM:
         role = role_match.group(1).strip() if role_match else "generalist"
         available = {t.name for t in tools}
         prior_calls = [tc for m in messages if m.role == "assistant" for tc in m.tool_calls]
-        if not prior_calls and available - {"write_findings"}:
+        if not prior_calls and available - {"submit_findings"}:
             records = self.scenario.records()
             owners = {"log": "signal_analyst", "metric": "signal_analyst", "deploy": "change_analyst",
                       "k8s": "state_inspector", "ticket": "generalist", "runbook": "generalist"}
@@ -105,18 +105,18 @@ class ScriptedLLM:
                 try: collect(json.loads(m.content))
                 except (ValueError, TypeError): pass
         citations = [c for c in self.scenario.truth.required_evidence if c in found]
-        used = list(dict.fromkeys(tc.name for tc in prior_calls if tc.name != "write_findings"))
+        used = list(dict.fromkeys(tc.name for tc in prior_calls if tc.name != "submit_findings"))
         # Unanswerable scenario: the checked records show nothing that explains the alert, so the honest
         # finding is weak at best (never moderate or strong), whatever the lab truth lists as evidence.
         strength = "weak" if self.unanswerable else "moderate"
         meta = {"agent_id": "runtime", "purpose": "Investigate " + role,
                 "status": "succeeded" if citations else "inconclusive", "tools_used": used,
-                "citations": citations, "self_assessed_strength": strength if citations else "inconclusive",
-                "follow_ups_suggested": []}
+                "citations": citations, "self_confidence": strength if citations else "inconclusive",
+                "next_checks": []}
         summary = ("Checked " + ", ".join(citations) + "; nothing in them explains the alert, so no cause can be determined."
                    if citations and self.unanswerable else
                    "Relevant evidence was retrieved: " + ", ".join(citations) if citations else
                    "No required evidence was found in the available results.")
-        body = "---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n## Summary\n" + summary + "\n## Evidence\n" + summary + "\n## Reasoning\n" + ("These records are relevant to the incident." if citations else "The available results do not establish a cause.") + "\n## What I ruled out\nNothing conclusively ruled out.\n"
-        return LLMResponse(tool_calls=[ToolCall("findings", "write_findings", {"body": body})], stop_reason="tool_use")
+        body = "---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n## Summary\n" + summary + "\n## Evidence\n" + summary + "\n## Reasoning\n" + ("These records are relevant to the incident." if citations else "The available results do not establish a cause.") + "\n## Eliminated\nNothing conclusively ruled out.\n"
+        return LLMResponse(tool_calls=[ToolCall("findings", "submit_findings", {"body": body})], stop_reason="tool_use")
 

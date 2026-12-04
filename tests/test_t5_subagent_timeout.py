@@ -87,7 +87,7 @@ async def test_model_that_never_finishes_yields_stub_not_crash(db):
     env = await make_env(db, llm, roles=[role(max_turns=5)])
     ref = await run_subagent(env, INP, wave=0, incident_brief="b")
     assert ref.status == "inconclusive" and ref.storage_uri
-    assert doc_meta(await db.load_blob(ref.storage_uri))["self_assessed_strength"] == "inconclusive"
+    assert doc_meta(await db.load_blob(ref.storage_uri))["self_confidence"] == "inconclusive"
 
     # a model that only ever answers in prose
     env2 = await make_env(db, FakeLLM(responder=lambda r: text_response("done!")), roles=[role()])

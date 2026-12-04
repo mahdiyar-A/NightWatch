@@ -11,10 +11,10 @@ from nightwatch.providers.fixtures import FIXTURE_TOOLS
 
 GOOD_META = {
     "agent_id": "sa_1", "purpose": "why oom", "status": "succeeded", "tools_used": ["logs_query"],
-    "citations": ["log-002"], "self_assessed_strength": "strong", "follow_ups_suggested": ["check limits"],
+    "citations": ["log-002"], "self_confidence": "strong", "next_checks": ["check limits"],
 }
 GOOD_BODY = ("## Summary\nOOMKilled.\n## Evidence\nlog-002 says so.\n## Reasoning\nExit 137.\n"
-             "## What I ruled out\nDeploy.\n")
+             "## Eliminated\nDeploy.\n")
 
 
 def doc(meta=None, body=GOOD_BODY, drop=(), **over):
@@ -38,12 +38,12 @@ def test_every_missing_key_is_reported(key):
 @pytest.mark.parametrize("over,needle", [
     ({"status": "done"}, "status"),
     ({"status": None}, "`status`"),
-    ({"self_assessed_strength": "very"}, "self_assessed_strength"),
-    ({"self_assessed_strength": "moderate", "citations": []}, "requires at least one citation"),
-    ({"self_assessed_strength": "strong", "citations": ["", "  "]}, "requires at least one citation"),
+    ({"self_confidence": "very"}, "self_confidence"),
+    ({"self_confidence": "moderate", "citations": []}, "requires at least one citation"),
+    ({"self_confidence": "strong", "citations": ["", "  "]}, "requires at least one citation"),
     ({"tools_used": "logs_query"}, "`tools_used` must be a YAML list"),
     ({"citations": "log-002"}, "`citations` must be a YAML list"),
-    ({"follow_ups_suggested": {"a": 1}}, "`follow_ups_suggested` must be a YAML list"),
+    ({"next_checks": {"a": 1}}, "`next_checks` must be a YAML list"),
     ({"citations": [{"id": "x"}]}, "plain strings"),
     ({"agent_id": ""}, "agent_id"),
 ])

@@ -225,7 +225,9 @@ class EffectExecutor:
                 return await self._record_failure(row, step, err, policy)
             if final:
                 outcome = Outcome.SUCCEEDED if receipt.confirmed else Outcome.ACCEPTED
-                new = await self.ledger.record_outcome(row, outcome, step=step,
+                # An unconfirmed receipt (accepted, not yet verifiable) must NOT mark the final step confirmed,
+                # or reconciliation would skip the lookup and report success it never verified.
+                new = await self.ledger.record_outcome(row, outcome, step=step if receipt.confirmed else None,
                                                        evidence={"result": receipt.evidence})
                 return await self._after_outcome(row, new)
             new = await self.ledger.record_step(row, step, receipt.evidence)

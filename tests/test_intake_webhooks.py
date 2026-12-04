@@ -19,7 +19,7 @@ def norm_all(source, raw):
 def test_alertmanager_batch_is_split_and_resolved_dropped():
     out = norm_all("alertmanager", AM)
     assert len(out) == 2
-    assert out[0].service == "checkout" and out[0].severity == "critical" and out[0].source_alert_id == "abc"
+    assert out[0].service == "checkout" and out[0].severity == "critical" and out[0].source_alert_id == "abc:2026-12-04T10:00:00Z"
     assert "5xx" in out[0].title and out[1].service == "checkout-api"
 
 

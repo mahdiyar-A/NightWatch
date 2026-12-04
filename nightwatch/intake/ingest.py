@@ -43,7 +43,7 @@ async def ingest_alert(db: Database, settings: Settings, source: str, raw: Any, 
     incident (skipped when None or recurrence_mode is off)."""
     org = org or settings.org
     n = normalize(source, raw)
-    fp = fingerprint(n.source, n.source_alert_id, n.title, n.service)
+    fp = fingerprint(n.source, n.source_alert_id, n.title, n.service, org)
     correlator = correlator or Correlator(settings)
 
     async with db.transaction() as conn:

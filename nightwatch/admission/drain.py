@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from .. import metrics
 from ..config import Settings
 from ..db import Database
-from ..models import REASON_WAITING
+from ..models import REASON_DISPATCH_FAILED, REASON_WAITING
 from .budget import SEVERITY_RANK_SQL, budget_block_reason, lock_org
 from .controller import StartRun, reserve, start_reserved
 from .request import build_request
@@ -44,6 +44,13 @@ def _orphan(param: int) -> str:
     return f"status='new' AND opened_at < clock_timestamp() - make_interval(secs => ${param}::float8)"
 
 
+def _stalled_reservation(param: int) -> str:
+    """Admitted (`dispatched`) but no run was ever registered: the process died between reserving the slot and
+    starting the run. A live starter registers its run within seconds, so past the guard nobody is starting it."""
+    return (f"status='dispatched' AND dispatched_at < clock_timestamp() - make_interval(secs => ${param}::float8) "
+            "AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.incident_id=incidents.id AND r.started_at >= incidents.dispatched_at)")
+
+
 async def _rescue_orphans(db: Database, settings: Settings, org: str) -> None:
     """An incident stuck in `new` (the process died between storing it and admitting it) would
     otherwise never start. Past the redispatch guard nobody can still be admitting it, so queue it;
@@ -56,6 +63,17 @@ async def _rescue_orphans(db: Database, settings: Settings, org: str) -> None:
                  WHERE org=$1 AND {_orphan(2)}""", org, float(settings.redispatch_guard_s))
         if not n.endswith(" 0"):
             log.warning("drain rescued orphaned incidents for org %s (%s)", org, n)
+        # A crash-looping start must not retry forever: each stalled reservation costs one start attempt.
+        r = await conn.execute(
+            f"""UPDATE incidents SET start_attempts=start_attempts+1,
+                       status=CASE WHEN start_attempts+1 >= $3 THEN 'abandoned' ELSE 'queued' END,
+                       queue_reason='{REASON_DISPATCH_FAILED}',
+                       unfinished_reason=CASE WHEN start_attempts+1 >= $3 THEN 'error' ELSE unfinished_reason END,
+                       queued_at=coalesce(queued_at, clock_timestamp())
+                 WHERE org=$1 AND {_stalled_reservation(2)}""",
+            org, float(settings.redispatch_guard_s), settings.max_start_attempts)
+        if not r.endswith(" 0"):
+            log.warning("drain reclaimed stalled dispatch reservations for org %s (%s)", org, r)
 
 
 async def drain_org(db: Database, settings: Settings, org: str, *, start_run: StartRun) -> DrainResult:
@@ -95,7 +113,7 @@ async def drain_once(db: Database, settings: Settings, *, start_run: StartRun,
                      org: str | None = None) -> DrainResult:
     """One drain pass over one org, or over every org that has waiting incidents."""
     orgs = [org] if org else [r["org"] for r in await db.fetch(
-        f"SELECT DISTINCT org FROM incidents WHERE status='queued' OR ({_orphan(1)})",
+        f"SELECT DISTINCT org FROM incidents WHERE status='queued' OR ({_orphan(1)}) OR ({_stalled_reservation(1)})",
         float(settings.redispatch_guard_s))]
     total = DrainResult()
     for o in orgs:

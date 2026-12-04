@@ -101,8 +101,10 @@ def normalize(source: str, raw: Any) -> NormalizedAlert:
                            severity, payload)
 
 
-def fingerprint(source: str, source_alert_id: str, title: str, service: str | None) -> str:
+def fingerprint(source: str, source_alert_id: str, title: str, service: str | None, org: str = "") -> str:
     """sha256(source + source_alert_id + normalized title + service); unit-separated so field
     boundaries cannot be forged by moving characters between fields."""
     parts = (source, source_alert_id, normalize_title(title), (service or "").strip().lower())
+    if org and org != "default":      # another org's identical alert is not a duplicate of ours
+        parts += (org,)
     return sha256_hex("\x1f".join(parts))

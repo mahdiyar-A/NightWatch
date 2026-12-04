@@ -31,7 +31,10 @@ def _from_labels(alert: dict[str, Any]) -> dict[str, Any] | None:
     title = f"{name}: {summary}" if name and summary and name not in summary else (summary or name or "alert")
     service = next((str(labels[k]) for k in _SERVICE_LABELS if labels.get(k)), None)
     return {"title": title, "service": service, "severity": labels.get("severity"),
-            "source_alert_id": alert.get("fingerprint") or _stable_id(labels, alert.get("startsAt")),
+            # The label-set fingerprint repeats across separate outages; the occurrence start time tells them apart,
+            # while repeat notifications of the same firing keep one id and still dedupe.
+            "source_alert_id": f"{alert['fingerprint']}:{alert.get('startsAt', '')}" if alert.get("fingerprint")
+            else _stable_id(labels, alert.get("startsAt")),
             "payload": {**alert, **({"scenario": labels["scenario"]} if labels.get("scenario") else {})}}
 
 

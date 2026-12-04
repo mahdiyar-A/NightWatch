@@ -70,6 +70,7 @@ class NightWatch:
     async def _effect_loop(self):
         while not self.stop_event.is_set():
             try:
+                await self._backfill_effects()
                 await self.effects.recover_in_flight()
                 await self.effects.run_pending()
             except Exception:
@@ -105,7 +106,11 @@ class NightWatch:
         snapshot.pop('llm_api_key', None)
         async with self.db.transaction() as conn:
             run_id = await conn.fetchval("INSERT INTO runs(incident_id,org,worker_id,deadline_at,config_snapshot,kind) VALUES($1,$2,$3,clock_timestamp()+make_interval(secs => $4::float8),$5,$6) RETURNING id", incident_id, request.get('org', self.settings.org), f'{socket.gethostname()}:{os.getpid()}', float(self.settings.run_timeout_s), redact_obj(snapshot), 'continuation' if request.get('_prior') is not None else 'investigation')
-            await conn.execute("UPDATE incidents SET status='running', unfinished_reason=NULL WHERE id=$1", incident_id)
+            # Only the holder of the reservation may start: if the drain already reclaimed it (a very late starter),
+            # this start loses and must not run a second investigation. Continuations start from 'unfinished'.
+            claimed = await conn.fetchval("UPDATE incidents SET status='running', unfinished_reason=NULL WHERE id=$1 AND status IN ('dispatched','unfinished') RETURNING id", incident_id)
+            if claimed is None:
+                raise RuntimeError(f'incident {incident_id} is no longer reserved for this start')
         task = asyncio.create_task(self._run(run_id, incident_id, request, scenario_name))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
@@ -166,6 +171,18 @@ class NightWatch:
             log.exception('investigation failed run=%s', run_id)
             await self.journal.append(run_id, 'run.error', redact_obj({'error': str(exc)[:500]}))
             await mark_run_failed(self.db, run_id, 'error', str(redact_obj(str(exc)))[:500])
+
+    async def _backfill_effects(self):
+        """Outbox-style safety net: the report commits before its effects are created, so a crash in between would
+        leave an investigated incident that never notified anyone. Any such incident gets its effects here
+        (creation is idempotent per delivery id, so concurrent or repeated passes cannot duplicate)."""
+        rows = await self.db.fetch(
+            "SELECT i.id, i.summary, (SELECT max(id) FROM runs WHERE incident_id=i.id) AS run_id FROM incidents i "
+            "WHERE i.status='investigated' AND i.report IS NOT NULL AND NOT EXISTS "
+            "(SELECT 1 FROM effects e WHERE e.incident_id=i.id) ORDER BY i.id LIMIT 20")
+        for r in rows:
+            if r['run_id'] is not None:
+                await self._create_effects(r['run_id'], r['id'], r['summary'] or '')
 
     async def _create_effects(self, run_id, incident_id, summary):
         from .slack_app import report_payload

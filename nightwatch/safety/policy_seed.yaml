@@ -33,6 +33,11 @@ deny:
     pattern: '^journalctl\s.*--(?:vacuum-\w+|rotate|flush|relinquish-var|sync)\b'
   - id: curl-write-or-send
     pattern: '^curl\s(?:.*\s)?(?:-X\s*(?!GET\b|HEAD\b)\w+|--request\s*(?!GET\b|HEAD\b)\w+|-d|--data\S*|-F|--form\S*|-T|--upload-file|-o|-O|--output|--remote-name\S*|-K|--config|-u|--user)(?:\s|=|$)'
+  - id: curl-attached-short-options
+    # `-d@/etc/passwd`, `-Fx=@f`, `-ofile`, `-Xpost`, `-sd...`: short options glued to their argument or clustered.
+    pattern: '^curl\s(?:.*\s)?-[A-Za-z]*[dFToOKuX][^\s]*(?:\s|$)|^curl\s(?:.*\s)?--json\b'
+  - id: yq-write
+    pattern: '^yq\s(?:.*\s)?(?:-[A-Za-z]*[is][A-Za-z]*|--inplace|--split-exp\S*)(?:\s|$)'
   - id: cloud-metadata
     pattern: '169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200'
   - id: kubectl-get-raw-proxy

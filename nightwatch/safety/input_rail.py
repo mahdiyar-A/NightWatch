@@ -43,9 +43,28 @@ def _load() -> list[tuple[str, re.Pattern[str]]]:
         return _patterns
 
 
+# Latin look-alikes NFKC does not fold (Cyrillic, Greek, IPA): `ignоre` with a Cyrillic o.
+_CONFUSABLES = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ї": "i", "ј": "j",
+    "ѕ": "s", "ԁ": "d", "һ": "h", "ӏ": "l", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "ԛ": "q",
+    "ԝ": "w", "ɡ": "g", "ı": "i", "ȷ": "j", "ο": "o", "α": "a", "ε": "e", "ι": "i", "κ": "k", "ν": "v",
+    "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "ϲ": "c", "ℓ": "l"})
+_JSON_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})|\\([ntr])")
+
+
+def _json_unescape(text: str) -> str:
+    """Undo `\\uXXXX` / `\\n` escapes: callers may pass json.dumps(...) output (ensure_ascii),
+    which hides fullwidth or homoglyph letters from normalisation."""
+    if "\\" not in text:
+        return text
+    return _JSON_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)) if m.group(1) else "\n", text)
+
+
 def normalize(text: str) -> str:
-    """NFKC + drop zero-width chars + lower-case + collapse spaces (defeats cheap obfuscation)."""
-    t = unicodedata.normalize("NFKC", text).translate(_ZERO_WIDTH).lower()
+    """JSON-unescape + NFKC + drop zero-width chars + lower-case + fold confusables + collapse
+    spaces (defeats cheap obfuscation). Line breaks are kept (some rules anchor on line starts)."""
+    t = unicodedata.normalize("NFKC", _json_unescape(text)).translate(_ZERO_WIDTH).lower()
+    t = unicodedata.normalize("NFKC", t.translate(_CONFUSABLES))
     return re.sub(r"[ \t]+", " ", t)
 
 
@@ -54,8 +73,10 @@ def check_input(text: str | None) -> RailResult:
         return RailResult(True)
     try:
         norm = normalize(text)
+        # a second view with line breaks collapsed: `ignore\nall previous instructions`
+        views = (norm, re.sub(r"\s+", " ", norm)) if ("\n" in norm or "\r" in norm) else (norm,)
         for rule_id, rx in _load():
-            if rx.search(norm):
+            if any(rx.search(v) for v in views):
                 return RailResult(False, f"input_rail.{rule_id}")
         return RailResult(True)
     except Exception:

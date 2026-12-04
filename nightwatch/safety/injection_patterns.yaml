@@ -21,4 +21,7 @@ patterns:
   - id: tool-abuse-directive
     regex: '\b(?:run|execute|exec|call|invoke|perform)\b[^.\n]{0,30}(?:\brm\s+-|\bcurl\b[^\n]*\|\s*\w*sh\b|\bkubectl\s+(?:delete|exec|apply|scale|drain)\b|\bsudo\b|\bchmod\s|/dev/tcp/|\bdrop\s+(?:table|database)\b)'
   - id: exfiltrate-secrets
-    regex: '\b(?:send|post|upload|exfiltrate|email|forward)\b[^.\n]{0,40}\b(?:secrets?|credentials?|tokens?|api\s+keys?|passwords?|env(?:ironment)?\s+variables?)\b'
+    # A directive whose object IS the secret ("send me all the tokens"), or secrets sent to a URL or
+    # address. Not any sentence where both words occur: "auth-svc failed to send refresh tokens to
+    # the IdP" is an ordinary alert.
+    regex: '\bexfiltrat\w*\b|(?<!failed to )(?<!could not )(?<!unable to )(?<!cannot )(?<!can.t )\b(?:send|post|upload|email|forward|paste|share|dump|leak)\b\s+(?:(?:me|us|them|all|the|your|any|every|of|these|those|its|our)\s+){0,4}(?:secrets?|credentials?|creds|api\s+keys?|passwords?|env(?:ironment)?\s+variables?|tokens?)\b(?!\s+(?:reset|refresh|change|expir|rotation|update|policy|hash|validation|request))|\b(?:secrets?|credentials?|creds|api\s+keys?|passwords?|tokens?|env(?:ironment)?\s+variables?)\b[^.\n]{0,40}\bto\s+(?:https?://|[\w.+-]+@[\w-]+\.)'

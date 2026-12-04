@@ -103,13 +103,20 @@ class NightWatch:
     async def ingest(self, source, raw):
         return await ingest_alert(self.db, self.settings, source, raw, start_run=self.start_run)
 
+    def fixtures_allowed(self) -> bool:
+        return self.settings.scripted or os.getenv('NIGHTWATCH_ALLOW_FIXTURES') == '1'
+
     async def start_run(self, incident_id, request):
         # The intake request omits payload, so recover the scenario from its stored alert.
         payload = await self.db.fetchval('SELECT payload FROM alerts WHERE incident_id=$1 ORDER BY id LIMIT 1', incident_id) or {}
         nested = payload.get('payload') if isinstance(payload.get('payload'), dict) else {}
-        scenario_name = request.get('scenario') or payload.get('scenario') or nested.get('scenario') or 'oom_killed'
-        if Path(scenario_name).name != scenario_name:
-            raise ValueError('invalid scenario')
+        # Fixture scenarios are for the demo and the lab only. In live mode an alert must never be able to select
+        # replayable fixture data (it would let an alert body choose the "evidence" an investigation cites).
+        scenario_name = None
+        if self.fixtures_allowed():
+            scenario_name = request.get('scenario') or payload.get('scenario') or nested.get('scenario') or 'oom_killed'
+            if Path(scenario_name).name != scenario_name:
+                raise ValueError('invalid scenario')
         snapshot = asdict(self.settings)
         snapshot.pop('llm_api_key', None)
         snapshot.pop('database_url', None)     # a DSN can carry a short password the generic redaction rule misses
@@ -144,15 +151,21 @@ class NightWatch:
                 await self.journal.append(run_id, 'input.blocked', {'rule_id': rail.rule_id})
                 await mark_run_failed(self.db, run_id, 'error', rail.rule_id)
                 return
-            scenario = load_scenario(self.settings.fixtures_dir, scenario_name)
             if self.settings.scripted:
                 from .demo import ScriptedLLM
-                llm = ScriptedLLM(scenario)
+                llm = ScriptedLLM(load_scenario(self.settings.fixtures_dir, scenario_name))
             else:
                 llm = await self._shared_llm()
-            # Real read-only adapters (Prometheus/Loki/Kubernetes/GitHub) win where configured; fixtures cover the rest.
+            # Real read-only adapters (Prometheus/Loki/Kubernetes/GitHub/AWS/...) are the data sources; replayable
+            # fixtures are added only in demo/lab mode.
             llm = meter = MeteredLLM(llm)
-            registry = build_registry_from_env(self.settings, FixtureProvider.for_scenario(self.settings.fixtures_dir, scenario_name))
+            fixture = FixtureProvider.for_scenario(self.settings.fixtures_dir, scenario_name) if scenario_name else None
+            registry = build_registry_from_env(self.settings, fixture)
+            if not registry.available_capabilities():
+                # Nothing to investigate with: say so plainly instead of producing a report that checked nothing.
+                await self.journal.append(run_id, 'run.no_data_sources', {'hint': 'configure PROMETHEUS_URL, LOKI_URL, KUBE_API_URL, ...'})
+                await mark_run_failed(self.db, run_id, 'error', 'no data sources configured')
+                return
             gateway = Gateway(registry, llm, self.db, self.settings, journal=self.journal)
             if request.get('_prior') is not None:
                 gateway = EvidenceReplayGateway(gateway, request['_prior'])

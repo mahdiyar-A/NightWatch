@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import uuid
 import typer
 
@@ -87,6 +88,7 @@ def flood(n: int = 40):
 def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
     # Scripted results never share a file with real-model results, so they cannot be mistaken for them.
     out = out or ('lab/RESULTS.md' if mode == 'real' else 'lab/RESULTS.scripted.md')
+    os.environ['NIGHTWATCH_ALLOW_FIXTURES'] = '1'    # the lab replays fixture scenarios, with a real model in real mode
     if mode not in ('scripted', 'real'):
         raise typer.BadParameter('mode must be scripted or real')
     async def go():

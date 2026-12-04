@@ -17,7 +17,8 @@
 #   numeric_flag: allow `-N` (head -100, tail -50).
 #   plus_options: allow `+word` / `+word=value` query options (dig).
 #   single_dash_long: `-name` is one token (find, openssl); no clustering.
-#   raw_operands: every word after the program is an operand (test, echo-like builtins).
+#   raw_operands: every word after the program is an operand (test, echo-like builtins);
+#              `forbidden` lists leading words that are refused anyway (printf -v).
 # Value types: text, int, path, url, host, hostport, duration, k8s_name, k8s_resource,
 #   jq_filter, yq_filter, no_at (text not starting with @: curl would read a file),
 #   a list (enum), or `re:<regex>` (full match).
@@ -238,7 +239,7 @@ programs:
   rev: {operands: path}
   base64: {flags: [-w0, -i, --ignore-garbage], options: {-w: int}, operands: path, max_operands: 1}
   echo: {flags: [-n, -e, -E], raw_operands: true}
-  printf: {raw_operands: true}
+  printf: {raw_operands: true, forbidden: [-v]}      # -v assigns a shell variable
   'true': {operands: none}
   'false': {operands: none}
   test: {raw_operands: true}

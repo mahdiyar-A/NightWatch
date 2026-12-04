@@ -1,6 +1,9 @@
 """The tool gateway: the single choke point for every tool call.
 
-    mutation guard -> safety (P9, command tools only) -> cache -> execute -> redact -> cap -> record
+    run guard -> mutation guard -> safety (P9, command tools only) -> cache -> execute -> redact -> cap -> record
+
+* Run guard: a call made for a run whose status is no longer `running` (an abandoned task that
+  ignored cancellation after the wall-clock limit) is refused without executing or recording.
 
 * Mutating tools are refused unless `ctx.allow_mutating` (set only by the effect executor);
   read-only is enforced here by tool metadata, never by prompt wording.
@@ -39,6 +42,7 @@ from .cap import OutputCapper
 from ..telemetry import traced
 
 log = logging.getLogger("nightwatch.gateway")
+LAYER_RUN_GUARD = "run_guard"
 
 EXCERPT_CHARS = 500
 
@@ -91,6 +95,14 @@ class Gateway:
             await self._record(ctx, tool, args, res, started, mutates=False)
             return res
 
+        # 0. run guard: a run that is no longer `running` (timed out, failed, swept) may still have an
+        #    abandoned task alive in the background; it gets no more tool calls.
+        if not ctx.allow_mutating and await self._run_finished(ctx):
+            v = Verdict.block(LAYER_RUN_GUARD, "run_guard.run_not_running",
+                              "this investigation run has ended; no further tool calls are made for it")
+            metrics.inc("safety_blocks", layer=LAYER_RUN_GUARD)
+            return _refusal(v)
+
         # 1. mutation guard (metadata, not prompt)
         if spec.mutates and not ctx.allow_mutating:
             v = Verdict.block(LAYER_MUTATION_GUARD, "mutation_guard.mutating_tool",
@@ -131,6 +143,19 @@ class Gateway:
         return res
 
     # --- steps ---
+    async def _run_finished(self, ctx: CallContext) -> bool:
+        db = self.db or ctx.db
+        if db is None or ctx.run_id is None:
+            return False
+        try:
+            status = await db.fetchval("SELECT status FROM runs WHERE id=$1", ctx.run_id)
+        except Exception as e:
+            # fail open: the guard only stops abandoned work; a DB blip must not blind a live run
+            metrics.inc("tool_run_guard_errors")
+            log.warning("run status check failed (%s)", type(e).__name__)
+            return False
+        return status is not None and status != "running"
+
     async def _execute(self, ctx: CallContext, spec: ToolSpec, provider: ToolProvider, tool: str,
                        args: dict[str, Any]) -> ToolResult:
         ctx.progress.progress()

@@ -195,6 +195,8 @@ class _Parser:
             w = self.args[i]
             cur = self.chain[-1]
             if cur.get("raw_operands"):
+                if not self.operands and w in (cur.get("forbidden") or []):
+                    raise _Reject(f"flag_{w[:40]}")
                 if w in self._flags() and not self.operands:
                     self.seen.add(w)
                 else:

@@ -195,6 +195,7 @@ def _json_unescape(text: str) -> str:
 
 def _encoded_forms(value: str) -> set[str]:
     forms = {value, json.dumps(value)[1:-1], quote(value, safe=""), quote_plus(value), quote(value, safe="/:@")}
+    forms.add("".join("%%%02X" % b for b in value.encode("utf-8", "replace")))   # every character percent-encoded
     esc = value
     for _ in range(_MAX_UNESCAPE_ROUNDS):
         esc = json.dumps(esc)[1:-1]

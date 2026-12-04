@@ -70,7 +70,11 @@ def normalize_severity(value: str | None) -> str | None:
 def strip_nul(value: Any) -> Any:
     """Postgres text/jsonb cannot hold U+0000; real alert bodies occasionally contain it."""
     if isinstance(value, str):
-        return value.replace("\x00", "")
+        # Postgres rejects U+0000, and lone UTF-16 surrogates (legal in JSON text) cannot be encoded as UTF-8.
+        value = value.replace("\x00", "")
+        if any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+            value = "".join("�" if 0xD800 <= ord(ch) <= 0xDFFF else ch for ch in value)
+        return value
     if isinstance(value, dict):
         return {strip_nul(k): strip_nul(v) for k, v in value.items()}
     if isinstance(value, list):

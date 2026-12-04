@@ -133,10 +133,12 @@ def validate_findings(text: str, *, allowed_statuses: Iterable[str] | None = Non
     lists = {k: _scalar_list(k, meta[k], errors) for k in LIST_KEYS if meta.get(k) is not None}
 
     status = meta.get("status")
-    if status is not None and status not in allowed:
+    # Model-written YAML can put a mapping or list where a word belongs; those are unhashable, so check the type
+    # first and report a correctable validation error instead of crashing.
+    if status is not None and (not isinstance(status, str) or status not in allowed):
         errors.append(f"`status` must be one of {sorted(allowed)} (got {status!r})")
     strength = meta.get("self_assessed_strength")
-    if strength is not None and strength not in FINDING_STRENGTHS:
+    if strength is not None and (not isinstance(strength, str) or strength not in FINDING_STRENGTHS):
         errors.append(f"`self_assessed_strength` must be one of {sorted(FINDING_STRENGTHS)} (got {strength!r})")
     if strength in ("strong", "moderate") and "citations" in lists and not lists["citations"]:
         errors.append(f"`self_assessed_strength: {strength}` requires at least one citation (a record id "

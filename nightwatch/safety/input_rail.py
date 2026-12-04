@@ -68,6 +68,30 @@ def normalize(text: str) -> str:
     return re.sub(r"[ \t]+", " ", t)
 
 
+_B64_RUN = re.compile(r"[A-Za-z0-9+/_-]{20,2000}={0,2}")
+
+
+def _base64_views(text: str) -> tuple[str, ...]:
+    """Decoded copies of base64-looking runs, so `aWdub3JlIHByZXZpb3Vz...` is scanned as the text it hides.
+    Bounded (at most 20 runs) and tolerant: anything that does not decode to readable UTF-8 is ignored."""
+    import base64
+    out: list[str] = []
+    for n, m in enumerate(_B64_RUN.finditer(text)):
+        if n >= 20:
+            break
+        raw = m.group(0).rstrip("=")
+        if len(raw) % 4 == 1:
+            continue
+        try:
+            data = base64.b64decode(raw.replace("-", "+").replace("_", "/") + "=" * (-len(raw) % 4))
+            decoded = data.decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if decoded.isprintable() or "\n" in decoded:
+            out.append(normalize(decoded))
+    return tuple(out)
+
+
 def check_input(text: str | None) -> RailResult:
     if not text:
         return RailResult(True)
@@ -75,6 +99,7 @@ def check_input(text: str | None) -> RailResult:
         norm = normalize(text)
         # a second view with line breaks collapsed: `ignore\nall previous instructions`
         views = (norm, re.sub(r"\s+", " ", norm)) if ("\n" in norm or "\r" in norm) else (norm,)
+        views += _base64_views(text)       # instructions hidden as base64 inside an alert field
         for rule_id, rx in _load():
             if any(rx.search(v) for v in views):
                 return RailResult(False, f"input_rail.{rule_id}")

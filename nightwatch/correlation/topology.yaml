@@ -1,0 +1,19 @@
+# Default service dependency map used by the topology correlation strategy.
+# Format: <service>: [services it calls / depends on]. The graph is treated as undirected
+# for correlation: an alert on a service and an alert on its upstream OR downstream are
+# likely the same incident. Replace this file (or pass a path to Topology.load) with your
+# own map; services that are not listed only correlate with themselves.
+dependencies:
+  web-frontend: [api-gateway, cdn-edge]
+  mobile-backend: [api-gateway]
+  api-gateway: [auth-service, checkout-api, search-api, catalog-api]
+  checkout-api: [payments-api, inventory-api, cart-service, postgres-primary]
+  payments-api: [fraud-service, postgres-primary, redis-cache]
+  cart-service: [redis-cache]
+  inventory-api: [postgres-primary, kafka-broker]
+  catalog-api: [postgres-replica, redis-cache]
+  search-api: [elasticsearch]
+  auth-service: [redis-cache, postgres-primary]
+  notification-worker: [kafka-broker, email-gateway]
+  order-worker: [kafka-broker, postgres-primary]
+  postgres-replica: [postgres-primary]

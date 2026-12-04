@@ -1,0 +1,6 @@
+[
+ {"id":"k8s-001","kind":"pod","name":"tax-svc-6d9c7b8f5-h4p2v","namespace":"prod","status":{"phase":"Running","ready":true,"restartCount":0}},
+ {"id":"k8s-002","kind":"pod","name":"tax-svc-6d9c7b8f5-n9k7w","namespace":"prod","status":{"phase":"Running","ready":true,"restartCount":0}},
+ {"id":"k8s-n01","kind":"pod","name":"cart-api-7b8f9c6d4-b5c6d","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"recommendations-svc-5c6d7e8f9-t1u2v","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

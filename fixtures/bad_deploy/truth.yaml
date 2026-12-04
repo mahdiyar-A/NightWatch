@@ -1,0 +1,19 @@
+root_cause: Deploy 9f3e21c (stacked promo rules) shipped at 11:02 introduced a NullPointerException in DiscountEngine.apply
+  when a rule list is null; the 5xx rate jumped from 0.3% to 38% right after the rollout
+required_evidence:
+- deploy-002
+- log-002
+- metric-5xx-001
+red_herrings:
+- deploy-001
+- log-005
+red_herring_terms:
+- jackson
+- slow query
+- pricing_rules
+keywords:
+- NullPointerException
+- DiscountEngine
+- 9f3e21c
+- regression
+- rollback

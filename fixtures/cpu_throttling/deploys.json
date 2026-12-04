@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"thumbnail-cache","ts":"2026-03-20T10:05:00Z","kind":"deploy","sha":"b9e0a11","author":"tess","summary":"bump cache TTL to 6h","deployed":true},
+ {"id":"deploy-001","service":"media-resizer","ts":"2026-03-20T10:38:00Z","kind":"config","sha":"cfg-3302","author":"kofi","summary":"right-size media-resizer: cpu limit 1000m -> 250m, request 250m (cost review FIN-212)","deployed":true}
+]

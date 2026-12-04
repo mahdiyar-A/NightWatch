@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-12","title":"geocode-proxy 429s from maps vendor","body":"quota exhausted by organic traffic","ts":"2025-07-08T15:00:00Z","resolution":"requested a quota increase from the vendor"},
+ {"id":"TKT-103","title":"checkout autocomplete flicker","body":"frontend debounce","ts":"2026-02-27T10:00:00Z","resolution":"added 150ms debounce"}
+]

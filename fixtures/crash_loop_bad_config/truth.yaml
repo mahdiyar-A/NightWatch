@@ -1,0 +1,13 @@
+root_cause: inventory-svc crash-loops at startup because the inventory-config ConfigMap renamed REDIS_URL to CACHE_URL,
+  and the 3.8.1 binary still requires REDIS_URL (config validation fails, exit code 1)
+required_evidence:
+- log-001
+- deploy-001
+- k8s-002
+red_herrings: []
+keywords:
+- REDIS_URL
+- ConfigMap
+- CACHE_URL
+- config
+- missing

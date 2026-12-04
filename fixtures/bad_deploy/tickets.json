@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-77","title":"pricing-api 5xx burst","body":"500s on /v2/price right after database failover","ts":"2025-12-18T03:10:00Z","resolution":"restarted pods once the new primary was promoted"},
+ {"id":"TKT-81","title":"pricing_rules slow query","body":"seq scan on pricing_rules by sku","ts":"2026-02-03T11:00:00Z","resolution":"index requested, still open (low priority)"}
+]

@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"geocode-proxy","ts":"2026-03-30T11:30:00Z","kind":"deploy","sha":"3f81ca0","author":"hana","summary":"add request id to upstream calls","deployed":true},
+ {"id":"deploy-001","service":"address-backfill","ts":"2026-03-30T11:57:00Z","kind":"deploy","sha":"b7a40d2","author":"gus","summary":"backfill job: parallelism 8 -> 200, run over all 2.1M addresses","deployed":true}
+]

@@ -1,1 +1,6 @@
-[{"id":"k8s-001","kind":"pod","name":"checkout-api-7d9f8b-xk2lp","namespace":"prod","status":{"phase":"Running","lastState":{"terminated":{"reason":"OOMKilled","exitCode":137}},"restartCount":4,"resources":{"limits":{"memory":"256Mi"}}}}]
+[
+ {"id":"k8s-001","kind":"pod","name":"checkout-api-7d9f8b-xk2lp","namespace":"prod","status":{"phase":"Running","lastState":{"terminated":{"reason":"OOMKilled","exitCode":137}},"restartCount":4,"resources":{"limits":{"memory":"256Mi"}}}},
+ {"id":"k8s-n01","kind":"pod","name":"payments-gw-6f8d7c9b5-h2j4k","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"cart-cache-0","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n03","kind":"pod","name":"checkout-api-7d9f8b-ab9cd","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

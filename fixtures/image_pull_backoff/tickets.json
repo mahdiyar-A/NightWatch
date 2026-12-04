@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-19","title":"ErrImagePull on search-indexer: unauthorized","body":"registry credentials expired, pulls fail with 401","ts":"2025-08-22T07:45:00Z","resolution":"rotated imagePullSecret regcred"},
+ {"id":"TKT-58","title":"search-indexer slow commits","body":"segment merge pressure","ts":"2026-01-19T12:00:00Z","resolution":"tuned merge policy"}
+]

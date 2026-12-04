@@ -1,0 +1,18 @@
+root_cause: tax-svc's upstream vendor API (api.taxvendor.example) is timing out at 5s, blocking tax-svc workers,
+  so cart-api's 3s call to tax-svc exceeds its deadline and checkout returns 504
+required_evidence:
+- log-001
+- log-002
+- metric-taxup-001
+red_herrings:
+- deploy-001
+- log-007
+red_herring_terms:
+- cdn
+- recommendations
+keywords:
+- timeout
+- tax-svc
+- api.taxvendor
+- upstream
+- deadline exceeded

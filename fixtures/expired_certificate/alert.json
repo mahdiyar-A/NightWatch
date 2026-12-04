@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"cert-001","title":"payments-gw TLS handshake failures","service":"payments-gw","severity":"critical","fired_at":"2026-03-16T06:20:00Z","payload":{"namespace":"prod","host":"pay.example.test"}}

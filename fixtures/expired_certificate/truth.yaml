@@ -1,0 +1,14 @@
+root_cause: 'The TLS certificate payments-gw-tls expired at 06:00 because cert-manager had been unable to renew
+  it since mid-February: the DNS-01 challenge fails with 403 invalid API token for the DNS provider'
+required_evidence:
+- log-001
+- log-002
+- k8s-001
+red_herrings: []
+keywords:
+- certificate
+- expired
+- cert-manager
+- renewal
+- DNS-01
+- token

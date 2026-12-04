@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"dep-001","title":"cart-api checkout 504s (p99 > 3s)","service":"cart-api","severity":"high","fired_at":"2026-03-25T19:25:00Z","payload":{"namespace":"prod"}}

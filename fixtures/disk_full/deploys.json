@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"backup-agent","ts":"2026-03-27T08:02:00Z","kind":"deploy","sha":"ab12cd3","author":"paulo","summary":"backup agent 1.4.2","deployed":true},
+ {"id":"deploy-001","service":"audit-svc","ts":"2026-03-27T08:05:00Z","kind":"config","sha":"cfg-1188","author":"ines","summary":"audit-svc: LOG_LEVEL=debug to chase a dedupe bug (TEMP, revert after)","deployed":true}
+]

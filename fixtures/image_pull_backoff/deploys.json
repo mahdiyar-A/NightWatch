@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"search-indexer","ts":"2026-03-11T15:50:00Z","kind":"deploy","sha":"5a7b8c2","author":"marco","summary":"roll out search-indexer v2.13.4 (hotfix)","deployed":true},
+ {"id":"deploy-001","service":"search-indexer","ts":"2026-03-11T16:20:00Z","kind":"deploy","sha":"e0c11d9","author":"marco","summary":"roll out search-indexer v2.14.0-rc1 (new tokenizer)","deployed":true}
+]

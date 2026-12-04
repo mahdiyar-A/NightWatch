@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-27","title":"media-resizer slow image processing","body":"latency up, suspect object storage","ts":"2025-09-30T13:00:00Z","resolution":"storage region failover finished, latency recovered"},
+ {"id":"TKT-84","title":"media-resizer memory growth","body":"leak in EXIF parser","ts":"2026-02-24T08:00:00Z","resolution":"upgraded parser"}
+]

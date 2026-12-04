@@ -1,0 +1,13 @@
+root_cause: The Service orders-web selects pods with label app=orders-web, but chart 1.9.0 removed that label (pods
+  now only carry app.kubernetes.io/name), so the Service has no endpoints even though the pods are healthy
+required_evidence:
+- k8s-001
+- k8s-002
+- log-001
+red_herrings: []
+keywords:
+- selector
+- label
+- endpoints
+- app.kubernetes.io/name
+- mismatch

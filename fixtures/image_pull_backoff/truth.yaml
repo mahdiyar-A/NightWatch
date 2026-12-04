@@ -1,0 +1,14 @@
+root_cause: The rollout points search-indexer at image tag v2.14.0-rc1 which was never pushed to the registry (the
+  release pipeline job was cancelled before 'docker push'), so the new pod is stuck in ImagePullBackOff with 'manifest
+  unknown'
+required_evidence:
+- k8s-001
+- deploy-001
+- log-001
+red_herrings: []
+keywords:
+- ImagePullBackOff
+- manifest unknown
+- v2.14.0-rc1
+- image tag
+- not found

@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"imgpull-001","title":"search-indexer rollout stalled: pod in ImagePullBackOff","service":"search-indexer","severity":"high","fired_at":"2026-03-11T16:45:00Z","payload":{"namespace":"prod","pod":"search-indexer-7b4f6c9d5-n8hrk"}}

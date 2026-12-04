@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-31","title":"inventory-svc crash loop on startup","body":"inventory-svc restarting repeatedly, exit 137 seen once","ts":"2025-09-14T10:00:00Z","resolution":"raised memory limit to 512Mi (it was OOMKilled after a catalogue import)"},
+ {"id":"TKT-47","title":"orders-api intermittent 502 from ingress","body":"short blips during node drain","ts":"2025-12-02T08:30:00Z","resolution":"added preStop sleep"}
+]

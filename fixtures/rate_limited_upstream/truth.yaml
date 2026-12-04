@@ -1,0 +1,13 @@
+root_cause: The address-backfill job (parallelism 200, deployed 11:57) shares the geocoding API key with geocode-proxy
+  and pushes ~150 req/s against a 50 rps quota, so the vendor returns 429 and geocode-proxy fails interactive requests
+required_evidence:
+- log-001
+- log-003
+- deploy-001
+red_herrings: []
+keywords:
+- '429'
+- rate limit
+- quota
+- address-backfill
+- Retry-After

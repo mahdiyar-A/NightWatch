@@ -1,0 +1,5 @@
+[
+ {"id":"deploy-002","service":"inventory-svc","ts":"2026-03-09T08:41:00Z","kind":"deploy","sha":"77ab0e1","author":"mina","summary":"bump base image alpine 3.19 -> 3.20","deployed":true},
+ {"id":"deploy-003","service":"orders-api","ts":"2026-03-09T09:02:00Z","kind":"deploy","sha":"d19f0c3","author":"jo","summary":"add pagination to /v2/orders","deployed":true},
+ {"id":"deploy-001","service":"inventory-svc","ts":"2026-03-09T09:12:00Z","kind":"config","sha":"cfg-5521","author":"priya","summary":"inventory-config ConfigMap: rename REDIS_URL to CACHE_URL (prep for cache backend swap)","deployed":true}
+]

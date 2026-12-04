@@ -1,0 +1,4 @@
+[
+ {"id":"metric-5xx-001","metric":"http_server_errors_ratio","service":"pricing-api","points":[{"ts":"2026-03-12T10:50:00Z","value":0.002},{"ts":"2026-03-12T10:58:00Z","value":0.003},{"ts":"2026-03-12T11:01:00Z","value":0.003},{"ts":"2026-03-12T11:03:00Z","value":0.31},{"ts":"2026-03-12T11:07:00Z","value":0.37},{"ts":"2026-03-12T11:12:00Z","value":0.38}]},
+ {"id":"metric-lat-001","metric":"http_request_duration_p99_ms","service":"pricing-api","points":[{"ts":"2026-03-12T10:50:00Z","value":210},{"ts":"2026-03-12T11:00:00Z","value":230},{"ts":"2026-03-12T11:05:00Z","value":190},{"ts":"2026-03-12T11:12:00Z","value":185}]}
+]

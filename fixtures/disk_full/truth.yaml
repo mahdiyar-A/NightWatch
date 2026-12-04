@@ -1,0 +1,44 @@
+root_cause: 'Two simultaneous causes fill the 200Gi audit-data volume: debug logging enabled at 08:05 and an orphaned
+  41.2 GiB temp file from a failed audit-export job'
+required_evidence:
+- deploy-001
+- metric-disk-001
+- log-003
+- k8s-001
+red_herrings: []
+keywords:
+- audit-export
+- cleanup
+- debug
+- log volume
+- LOG_LEVEL
+- orphaned
+- partial
+- payload
+- tmp
+- verbose
+causes:
+- id: debug_logging
+  root_cause: A temporary config change set audit-svc LOG_LEVEL=debug at 08:05, dumping request bodies and filling
+    the volume faster (71% to 100% in under an hour)
+  required_evidence:
+  - deploy-001
+  - metric-disk-001
+  keywords:
+  - debug
+  - LOG_LEVEL
+  - log volume
+  - verbose
+  - payload
+- id: orphaned_temp
+  root_cause: A failed audit-export job left a 41.2 GiB partial temp file in /data/tmp, and tmp cleanup is disabled
+    (AUDIT_TMP_CLEANUP=false)
+  required_evidence:
+  - log-003
+  - k8s-001
+  keywords:
+  - audit-export
+  - tmp
+  - partial
+  - orphaned
+  - cleanup

@@ -1,0 +1,13 @@
+root_cause: 'media-resizer is CPU-throttled: a cost-review change cut its CPU limit from 1000m to 250m at 10:38,
+  usage is pinned at the limit and 84% of CFS periods are throttled while the node has spare CPU'
+required_evidence:
+- metric-thr-001
+- k8s-001
+- deploy-001
+red_herrings: []
+keywords:
+- CPU throttling
+- throttled
+- cpu limit
+- 250m
+- CFS

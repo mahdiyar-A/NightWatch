@@ -1,1 +1,4 @@
-[{"id":"deploy-001","service":"checkout-api","ts":"2026-03-02T13:20:00Z","kind":"deploy","sha":"a1b2c3d","author":"dana","summary":"enable cart cache v2 (larger working set)","deployed":true}]
+[
+ {"id":"deploy-001","service":"checkout-api","ts":"2026-03-02T13:20:00Z","kind":"deploy","sha":"a1b2c3d","author":"dana","summary":"enable cart cache v2 (larger working set)","deployed":true},
+ {"id":"deploy-n01","service":"payments-gw","ts":"2026-03-02T13:40:00Z","kind":"deploy","sha":"5c0de11","author":"arun","summary":"payments-gw: tighten idempotency key TTL","deployed":true}
+]

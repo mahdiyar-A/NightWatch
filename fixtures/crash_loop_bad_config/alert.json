@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"crashloop-001","title":"inventory-svc pod in CrashLoopBackOff","service":"inventory-svc","severity":"critical","fired_at":"2026-03-09T09:30:00Z","payload":{"namespace":"prod","pod":"inventory-svc-6f5c9d8b7-q4wzt"}}

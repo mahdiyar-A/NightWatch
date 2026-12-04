@@ -1,0 +1,6 @@
+[
+ {"id":"k8s-001","kind":"pod","name":"media-resizer-68c7d5f9b-r5x8z","namespace":"prod","status":{"phase":"Running","restartCount":0,"resources":{"limits":{"cpu":"250m","memory":"1Gi"},"requests":{"cpu":"250m","memory":"512Mi"}}}},
+ {"id":"k8s-002","kind":"node","name":"worker-7","namespace":"","status":{"allocatableCpu":"8","cpuUsageCores":2.5,"memoryPressure":false,"ready":true}},
+ {"id":"k8s-n01","kind":"pod","name":"s3-gateway-5d8f6c7b9-c2d4e","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"thumbnail-cache-0","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

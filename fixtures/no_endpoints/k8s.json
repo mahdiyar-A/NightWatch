@@ -1,0 +1,8 @@
+[
+ {"id":"k8s-001","kind":"service","name":"orders-web","namespace":"prod","status":{"type":"ClusterIP","selector":{"app":"orders-web"},"ports":[{"port":80,"targetPort":8080}],"endpoints":[]}},
+ {"id":"k8s-002","kind":"pod","name":"orders-web-5f7bd9c64-2xk9p","namespace":"prod","status":{"phase":"Running","ready":true,"restartCount":0,"labels":{"app.kubernetes.io/name":"orders-web","app.kubernetes.io/version":"1.9.0","pod-template-hash":"5f7bd9c64"}}},
+ {"id":"k8s-003","kind":"endpoints","name":"orders-web","namespace":"prod","status":{"subsets":[]}},
+ {"id":"k8s-004","kind":"pod","name":"orders-web-5f7bd9c64-8mw4t","namespace":"prod","status":{"phase":"Running","ready":true,"restartCount":0,"labels":{"app.kubernetes.io/name":"orders-web","app.kubernetes.io/version":"1.9.0","pod-template-hash":"5f7bd9c64"}}},
+ {"id":"k8s-n01","kind":"pod","name":"billing-web-6d4f7b8c9-zq7ln","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"ingress-nginx-controller-7c6f5d8b4-p2s9d","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

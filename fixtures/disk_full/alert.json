@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"disk-001","title":"audit-svc write failures: no space left on device","service":"audit-svc","severity":"critical","fired_at":"2026-03-27T09:00:00Z","payload":{"namespace":"prod"}}

@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"noep-001","title":"orders-web returning 503: no healthy upstream","service":"orders-web","severity":"critical","fired_at":"2026-03-13T11:50:00Z","payload":{"namespace":"prod","ingress":"shop.example.test"}}

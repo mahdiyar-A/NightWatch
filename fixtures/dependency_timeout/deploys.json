@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"recommendations-svc","ts":"2026-03-25T18:35:00Z","kind":"deploy","sha":"7d3f0e5","author":"wei","summary":"model refresh","deployed":true},
+ {"id":"deploy-001","service":"cart-api","ts":"2026-03-25T18:55:00Z","kind":"deploy","sha":"31bc7aa","author":"ola","summary":"serve product images from the new CDN host cdn2","deployed":true}
+]

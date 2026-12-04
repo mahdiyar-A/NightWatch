@@ -1,0 +1,13 @@
+root_cause: A CoreDNS Corefile change at 15:22 removed the forward plugin, so CoreDNS answers REFUSED for every
+  external name; cluster-internal names still resolve, but notifications-svc cannot resolve api.mailvendor.example
+required_evidence:
+- log-001
+- log-002
+- deploy-001
+red_herrings: []
+keywords:
+- DNS
+- CoreDNS
+- Corefile
+- forward
+- REFUSED

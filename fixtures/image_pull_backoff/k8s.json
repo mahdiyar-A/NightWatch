@@ -1,0 +1,9 @@
+[
+ {"id":"k8s-001","kind":"pod","name":"search-indexer-7b4f6c9d5-n8hrk","namespace":"prod","status":{"phase":"Pending","containerStatuses":[{"name":"search-indexer","ready":false,"image":"registry.internal/search/search-indexer:v2.14.0-rc1","state":{"waiting":{"reason":"ImagePullBackOff","message":"Back-off pulling image \"registry.internal/search/search-indexer:v2.14.0-rc1\""}}}],"restartCount":0}},
+ {"id":"k8s-002","kind":"deployment","name":"search-indexer","namespace":"prod","status":{"replicas":4,"readyReplicas":3,"updatedReplicas":1,"unavailableReplicas":1,"conditions":[{"type":"Progressing","status":"True","reason":"ReplicaSetUpdated"}],"image":"registry.internal/search/search-indexer:v2.14.0-rc1","previousImage":"registry.internal/search/search-indexer:v2.13.4"}},
+ {"id":"k8s-003","kind":"secret","name":"regcred","namespace":"prod","status":{"type":"kubernetes.io/dockerconfigjson","lastRotated":"2026-02-20T09:00:00Z","valid":true}},
+ {"id":"k8s-n01","kind":"pod","name":"search-indexer-6c8d7f5b9-a1b2c","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"search-indexer-6c8d7f5b9-d3e4f","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n03","kind":"pod","name":"search-indexer-6c8d7f5b9-g5h6i","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n04","kind":"pod","name":"search-api-79cd88b6f-x7k2m","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

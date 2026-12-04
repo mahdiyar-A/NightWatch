@@ -1,0 +1,5 @@
+[
+ {"id":"deploy-002","service":"accounts-api","ts":"2026-03-18T12:10:00Z","kind":"deploy","sha":"e51a9c0","author":"nadia","summary":"add streaming statement export endpoint /v1/statements/export","deployed":true},
+ {"id":"deploy-003","service":"notifications-svc","ts":"2026-03-18T12:20:00Z","kind":"deploy","sha":"4f2d7b1","author":"ravi","summary":"email template tweak","deployed":true},
+ {"id":"deploy-001","service":"accounts-api","ts":"2026-03-18T12:31:00Z","kind":"config","sha":"cfg-7710","author":"tomas","summary":"accounts-api: DB_POOL_MAX 50 -> 10 (reduce idle connections on the primary)","deployed":true}
+]

@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-40","title":"accounts-api request timeouts","body":"timeouts under load, db looked fine","ts":"2025-10-27T16:00:00Z","resolution":"ran manual VACUUM on ledger_entries"},
+ {"id":"TKT-73","title":"postgres connection count alert","body":"max_connections 90% used by batch jobs","ts":"2026-02-09T10:00:00Z","resolution":"capped batch concurrency"}
+]

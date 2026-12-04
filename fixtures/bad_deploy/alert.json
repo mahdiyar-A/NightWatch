@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"baddep-001","title":"pricing-api 5xx rate above 30%","service":"pricing-api","severity":"critical","fired_at":"2026-03-12T11:15:00Z","payload":{"namespace":"prod","slo":"99.9"}}

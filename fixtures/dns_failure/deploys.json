@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"notifications-svc","ts":"2026-03-23T14:50:00Z","kind":"deploy","sha":"0c5e9ab","author":"dina","summary":"template i18n fixes","deployed":true},
+ {"id":"deploy-001","service":"coredns","ts":"2026-03-23T15:22:00Z","kind":"config","sha":"cfg-9002","author":"ravi","summary":"CoreDNS Corefile: simplify config (drop the forward plugin, rely on the kubernetes plugin)","deployed":true}
+]

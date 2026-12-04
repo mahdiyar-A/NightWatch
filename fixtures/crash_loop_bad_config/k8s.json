@@ -1,0 +1,7 @@
+[
+ {"id":"k8s-001","kind":"pod","name":"inventory-svc-6f5c9d8b7-q4wzt","namespace":"prod","status":{"phase":"Running","restartCount":9,"containerStatuses":[{"name":"inventory-svc","ready":false,"state":{"waiting":{"reason":"CrashLoopBackOff"}},"lastState":{"terminated":{"reason":"Error","exitCode":1}}}],"envFrom":[{"configMapRef":"inventory-config"}],"resources":{"limits":{"memory":"512Mi","cpu":"500m"}}}},
+ {"id":"k8s-002","kind":"configmap","name":"inventory-config","namespace":"prod","status":{"resourceVersion":"88213447","data":{"CACHE_URL":"redis://cache.prod.svc:6379/2","DB_URL":"postgres://inventory@pg-primary.prod.svc/inventory","LOG_LEVEL":"info","WAREHOUSE_SYNC_INTERVAL":"300s","METRICS_PORT":"9102"}}},
+ {"id":"k8s-n01","kind":"pod","name":"orders-api-5d7c8f6b4-l2mkn","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"orders-api-5d7c8f6b4-t8vxp","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n03","kind":"pod","name":"config-sync-0","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

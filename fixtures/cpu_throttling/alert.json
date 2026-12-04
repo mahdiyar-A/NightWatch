@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"cpu-001","title":"media-resizer p99 latency 4.1s (SLO 800ms)","service":"media-resizer","severity":"medium","fired_at":"2026-03-20T10:55:00Z","payload":{"namespace":"prod"}}

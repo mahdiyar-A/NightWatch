@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"rl-001","title":"geocode-proxy upstream 429 rate above 50%","service":"geocode-proxy","severity":"high","fired_at":"2026-03-30T12:20:00Z","payload":{"namespace":"prod"}}

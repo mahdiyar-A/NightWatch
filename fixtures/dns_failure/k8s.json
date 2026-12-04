@@ -1,0 +1,7 @@
+[
+ {"id":"k8s-001","kind":"configmap","name":"coredns","namespace":"kube-system","status":{"data":{"Corefile":".:53 {\n    errors\n    health\n    ready\n    kubernetes cluster.local in-addr.arpa ip6.arpa {\n       pods insecure\n       fallthrough in-addr.arpa ip6.arpa\n    }\n    cache 30\n    loop\n    reload\n}\n"},"resourceVersion":"90112233"}},
+ {"id":"k8s-002","kind":"pod","name":"coredns-5d78c9869d-8hx4s","namespace":"kube-system","status":{"phase":"Running","ready":true,"restartCount":0}},
+ {"id":"k8s-003","kind":"pod","name":"coredns-5d78c9869d-vz2tw","namespace":"kube-system","status":{"phase":"Running","ready":true,"restartCount":0}},
+ {"id":"k8s-n01","kind":"pod","name":"notifications-svc-6c7d8b9f5-q2w3e","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"smtp-relay-0","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

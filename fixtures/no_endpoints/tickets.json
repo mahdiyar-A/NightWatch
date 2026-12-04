@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-52","title":"orders-web 503s from ingress","body":"readiness probe failing after config change, pods NotReady","ts":"2025-10-09T14:20:00Z","resolution":"fixed probe path from /health to /healthz"},
+ {"id":"TKT-66","title":"billing-web TLS warning","body":"wildcard cert near expiry","ts":"2026-01-28T09:00:00Z","resolution":"renewed"}
+]

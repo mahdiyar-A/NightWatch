@@ -1,0 +1,5 @@
+[
+ {"id":"k8s-001","kind":"deployment","name":"pricing-api","namespace":"prod","status":{"replicas":6,"readyReplicas":6,"revision":57,"image":"registry.internal/pricing/pricing-api:4.22.0","previousRevision":56,"previousImage":"registry.internal/pricing/pricing-api:4.21.3"}},
+ {"id":"k8s-n01","kind":"pod","name":"cart-api-84d6b7c5f-j9v2c","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"pg-primary-0","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

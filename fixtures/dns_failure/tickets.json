@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-44","title":"intermittent DNS resolution failures","body":"lookups flapping under load, conntrack race","ts":"2025-11-19T09:00:00Z","resolution":"scaled coredns to 4 replicas and enabled node-local dns cache"},
+ {"id":"TKT-91","title":"smtp-relay queue growth","body":"relay slow to drain","ts":"2026-02-12T18:00:00Z","resolution":"raised relay workers"}
+]

@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"dns-001","title":"notifications-svc email send failure rate 100%","service":"notifications-svc","severity":"high","fired_at":"2026-03-23T15:40:00Z","payload":{"namespace":"prod"}}

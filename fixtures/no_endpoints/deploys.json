@@ -1,0 +1,4 @@
+[
+ {"id":"deploy-002","service":"billing-web","ts":"2026-03-13T10:50:00Z","kind":"deploy","sha":"8be21aa","author":"yuki","summary":"invoice PDF font change","deployed":true},
+ {"id":"deploy-001","service":"orders-web","ts":"2026-03-13T11:31:00Z","kind":"deploy","sha":"chart-1.9.0","author":"helm","summary":"chart orders-web 1.9.0: adopt recommended labels (app.kubernetes.io/name), drop legacy `app` label","deployed":true}
+]

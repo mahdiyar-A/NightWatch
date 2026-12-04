@@ -1,0 +1,7 @@
+[
+ {"id":"k8s-001","kind":"certificate","name":"payments-gw-tls","namespace":"prod","status":{"notAfter":"2026-03-16T06:00:00Z","renewalTime":"2026-02-14T06:00:00Z","issuer":"letsencrypt-prod","conditions":[{"type":"Ready","status":"False","reason":"Expired","message":"certificate has expired"}],"failedIssuanceAttempts":42}},
+ {"id":"k8s-002","kind":"challenge","name":"payments-gw-tls-1-3188201447-0","namespace":"prod","status":{"state":"errored","type":"DNS-01","reason":"Error presenting challenge: dns provider returned 403 Forbidden: invalid API token"}},
+ {"id":"k8s-003","kind":"secret","name":"dns-provider-token","namespace":"cert-manager","status":{"type":"Opaque","lastUpdated":"2026-02-13T17:00:00Z"}},
+ {"id":"k8s-n01","kind":"pod","name":"payments-gw-7f9b6d5c8-k3m8q","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"payments-gw-7f9b6d5c8-w7z1t","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

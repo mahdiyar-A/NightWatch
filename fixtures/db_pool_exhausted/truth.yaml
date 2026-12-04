@@ -1,0 +1,46 @@
+root_cause: 'Two simultaneous causes: the DB pool was shrunk from 50 to 10, and the new statements export endpoint
+  leaks connections on client disconnect; together they exhaust the pool'
+required_evidence:
+- deploy-001
+- log-001
+- metric-pool-001
+- log-004
+- deploy-002
+red_herrings: []
+keywords:
+- 50 to 10
+- client disconnect
+- DB_POOL_MAX
+- export
+- idle in transaction
+- leak
+- max_open
+- not released
+- pool size
+- reduced
+causes:
+- id: pool_shrunk
+  root_cause: The pool size was cut from 50 to 10 (DB_POOL_MAX, config change cfg-7710 at 12:31), which is too small
+    for normal concurrency
+  required_evidence:
+  - deploy-001
+  - log-001
+  - metric-pool-001
+  keywords:
+  - DB_POOL_MAX
+  - max_open
+  - pool size
+  - 50 to 10
+  - reduced
+- id: conn_leak
+  root_cause: 'The new /v1/statements/export endpoint (deploy e51a9c0) leaks connections: it does not release them
+    when the client disconnects, leaving them idle in transaction'
+  required_evidence:
+  - log-004
+  - deploy-002
+  keywords:
+  - export
+  - leak
+  - idle in transaction
+  - not released
+  - client disconnect

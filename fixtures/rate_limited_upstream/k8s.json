@@ -1,0 +1,5 @@
+[
+ {"id":"k8s-001","kind":"job","name":"address-backfill-28441","namespace":"prod","status":{"parallelism":200,"active":200,"succeeded":0,"startTime":"2026-03-30T11:58:00Z"}},
+ {"id":"k8s-n01","kind":"pod","name":"geocode-proxy-5d9c8b7f6-r7s8t","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}},
+ {"id":"k8s-n02","kind":"pod","name":"checkout-web-7f8d9c6b5-k1l2m","namespace":"prod","status":{"phase":"Running","restartCount":0,"ready":true}}
+]

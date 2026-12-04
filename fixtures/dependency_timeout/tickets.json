@@ -1,0 +1,4 @@
+[
+ {"id":"TKT-90","title":"cart-api slow checkout","body":"p99 checkout latency doubled; redis evictions suspected","ts":"2025-12-05T20:00:00Z","resolution":"bumped redis maxmemory"},
+ {"id":"TKT-95","title":"recommendations-svc latency","body":"model server cold start","ts":"2026-03-01T11:00:00Z","resolution":"added warmup"}
+]

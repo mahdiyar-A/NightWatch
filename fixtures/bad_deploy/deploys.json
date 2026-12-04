@@ -1,0 +1,5 @@
+[
+ {"id":"deploy-001","service":"pricing-api","ts":"2026-03-12T10:20:00Z","kind":"merge","sha":"c4d88e1","author":"li","summary":"bump jackson-databind 2.16.1 -> 2.17.0 (queued behind release freeze, not yet rolled out)","deployed":false},
+ {"id":"deploy-003","service":"cart-api","ts":"2026-03-12T10:25:00Z","kind":"deploy","sha":"21aa90f","author":"ola","summary":"cart badge styling","deployed":true},
+ {"id":"deploy-002","service":"pricing-api","ts":"2026-03-12T11:02:00Z","kind":"deploy","sha":"9f3e21c","author":"sam","summary":"discount engine: support stacked promo rules","deployed":true}
+]

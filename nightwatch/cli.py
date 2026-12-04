@@ -114,3 +114,18 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
         finally:
             await nw.db.close()
     asyncio.run(go())
+
+
+@app.command()
+def chaos(trials: int = 2, out: str = 'chaos/RESULTS.md'):
+    """Kill the worker process mid-delivery and prove exactly one message lands."""
+    import os
+    from pathlib import Path
+    from .chaos.run import run_chaos, to_markdown
+    url = os.environ.get('DATABASE_URL') or __import__('nightwatch.devdb', fromlist=['x']).ensure_dev_postgres()
+    results = asyncio.run(run_chaos(url, trials))
+    md = to_markdown(results)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(md, encoding='utf-8')
+    typer.echo(md)
+    raise typer.Exit(0 if all(t.ok for t in results) else 1)

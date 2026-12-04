@@ -219,7 +219,7 @@ async def test_investigated_incident_is_not_restarted_by_new_alerts(db):
     assert runs.attempts[a.incident_id] == 1
 
 
-async def test_drain_order_retrying_last_then_severity_unknown_last_oldest_first(db):
+async def test_drain_order_severity_then_retrying_last_unknown_last_oldest_first(db):
     low_old = await mk_queued(db, "low", age_s=50)
     crit_new = await mk_queued(db, "critical", age_s=1)
     crit_old = await mk_queued(db, "critical", age_s=40)
@@ -229,7 +229,7 @@ async def test_drain_order_retrying_last_then_severity_unknown_last_oldest_first
     retry_crit = await mk_queued(db, "critical", attempts=1, age_s=100)
     runs = FakeRuns(db)
     await drain_once(db, S(max_concurrent=50), start_run=runs.start_run)
-    assert runs.started == [crit_old, crit_new, high, low_old, info, unknown, retry_crit]
+    assert runs.started == [crit_old, crit_new, retry_crit, high, low_old, info, unknown]
 
 
 async def test_drain_pass_is_bounded_by_dispatch_cap(db):

@@ -164,21 +164,40 @@ def build_continue_prompt(incident: dict[str, Any], partial_report: str, setting
 async def request_continuation(
         db: Database, incident_id: int, settings: Settings,
         start: Callable[[ContinuationRequest], Awaitable[Any]], *,
-        input_rail: Callable[[str], str] | None = None) -> ContinuationRequest:
+        input_rail: Callable[[str], str] | None = None,
+        enforce_budget: bool = False) -> ContinuationRequest:
     """User-initiated continuation. Raises ContinuationRefused(reason) when not allowed.
 
     Claims the continuation slot atomically BEFORE starting (reserve, then start); if the injected
     `start` raises, the slot is released and the incident is put back to `unfinished`.
     `input_rail`, if given, is applied to the previous report (the only non-fixed text); fail closed:
     a rail that raises refuses the continuation.
+    `enforce_budget` makes the claim go through admission: under the same per-org lock admission and
+    the drain use, a continuation that would exceed max_concurrent / hourly / window budgets is
+    REFUSED with that reason (fail closed on cost; the user can click again once a slot frees). It is
+    refused rather than queued because the drain cannot carry the continuation's evidence replay.
     """
-    claimed = await db.fetchrow(
-        "UPDATE incidents SET continuation_count = continuation_count + 1, status='dispatched', "
-        "dispatched_at=clock_timestamp() "
-        "WHERE id=$1 AND status='unfinished' AND continuation_count < $2 "
-        "AND NOT EXISTS (SELECT 1 FROM runs WHERE incident_id=$1 AND status='running') "
-        "RETURNING id, title, service, severity, unfinished_reason, continuation_count", incident_id,
-        int(settings.max_continuations))
+    claim_sql = ("UPDATE incidents SET continuation_count = continuation_count + 1, status='dispatched', "
+                 "dispatched_at=clock_timestamp() "
+                 "WHERE id=$1 AND status='unfinished' AND continuation_count < $2 "
+                 "AND NOT EXISTS (SELECT 1 FROM runs WHERE incident_id=$1 AND status='running') "
+                 "RETURNING id, title, service, severity, unfinished_reason, continuation_count")
+    if enforce_budget:
+        from ..admission.budget import budget_block_reason, lock_org
+        org = await db.fetchval("SELECT org FROM incidents WHERE id=$1", incident_id)
+        if org is None:
+            raise ContinuationRefused("not_found")
+        async with db.transaction() as conn:
+            await lock_org(conn, org)
+            check = await can_continue(conn, incident_id, settings)
+            if not check.ok:
+                raise ContinuationRefused(check.reason or "not_allowed")
+            block = await budget_block_reason(conn, settings, org, incident_id)
+            if block:
+                raise ContinuationRefused(f"budget_{block}")
+            claimed = await conn.fetchrow(claim_sql, incident_id, int(settings.max_continuations))
+    else:
+        claimed = await db.fetchrow(claim_sql, incident_id, int(settings.max_continuations))
     if claimed is None:
         raise ContinuationRefused((await can_continue(db, incident_id, settings)).reason or "not_allowed")
     try:
@@ -192,8 +211,8 @@ async def request_continuation(
         return req
     except Exception as exc:
         await db.execute(
-            "UPDATE incidents SET continuation_count = GREATEST(0, continuation_count - 1), status='unfinished' "
-            "WHERE id=$1 AND status='dispatched'", incident_id)
+            "UPDATE incidents SET continuation_count = GREATEST(0, continuation_count - 1), status='unfinished', "
+            "dispatched_at=NULL WHERE id=$1 AND status='dispatched'", incident_id)
         if isinstance(exc, ContinuationRefused):
             raise
         log.warning("continuation start failed for incident %s: %s", incident_id, exc)

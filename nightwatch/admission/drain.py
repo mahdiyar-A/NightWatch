@@ -2,8 +2,9 @@
 
 Each pass, per org: check the budget BEFORE touching the queue (a blocked org costs one cheap
 count query, not a queue scan); if blocked, stamp the reason on every waiting row so the console
-tells the truth; otherwise take the best queued incident (retrying ones last, then severity
-critical..info with unknown last, oldest, id) with FOR UPDATE SKIP LOCKED so concurrent drainers
+tells the truth; otherwise take the best queued incident (severity critical..info with unknown last,
+then fresh before retrying within one severity, oldest, id: a critical that failed one start must not
+wait behind every fresh incident of lower severity) with FOR UPDATE SKIP LOCKED so concurrent drainers
 never take the same row, reserve it, and start it outside the transaction.
 A pass is bounded: at most max_dispatches_per_pass starts and max_failed_per_pass failures, and an
 incident that fails to start is skipped for the rest of the pass (it must not block the others).
@@ -36,7 +37,7 @@ class DrainResult:
 _NEXT_QUEUED = f"""
     SELECT id, queued_request FROM incidents
      WHERE org=$1 AND status='queued' AND NOT (id = ANY($2::bigint[]))
-     ORDER BY (start_attempts > 0), {SEVERITY_RANK_SQL}, coalesce(queued_at, opened_at), id
+     ORDER BY {SEVERITY_RANK_SQL}, (start_attempts > 0), coalesce(queued_at, opened_at), id
      LIMIT 1 FOR UPDATE SKIP LOCKED"""
 
 

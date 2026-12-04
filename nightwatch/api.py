@@ -1,8 +1,13 @@
 ﻿"""HTTP interface for the NightWatch console and alert sources."""
 from __future__ import annotations
 
+import hmac
 import json
+import os
+import re
+import time
 import uuid
+from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -10,7 +15,7 @@ from pathlib import Path
 from .intake.webhooks import explode
 from .telemetry import configure as configure_telemetry
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
 from . import metrics
 from .config import Settings
@@ -46,9 +51,115 @@ from .slack_app import router as slack_router
 app = FastAPI(lifespan=lifespan)
 app.include_router(slack_router)   # signed Slack events/interactions; returns 503 unless SLACK_SIGNING_SECRET is set
 
+FLOOD_ORG = 'demo-flood'
+MAX_ALERT_BODY = 1_000_000         # bytes accepted on /alerts/{source}
+MAX_ALERTS_PER_WEBHOOK = 200        # one batch may not ingest an unbounded number of alerts inside one request
+# Routes that need no API key: liveness probe, the static console page (no data in it), and Slack routes, which
+# authenticate every request with the Slack signing secret instead.
+_OPEN_PATHS = ('/healthz', '/')
+_OPEN_PREFIXES = ('/slack/',)
+# Endpoints that start investigations or outward effects (model cost, Slack posts): rate-limited per client.
+_EXPENSIVE = (re.compile(r'^/api/flood$'), re.compile(r'^/api/replay/'), re.compile(r'^/api/incidents/\d+/continue$'),
+              re.compile(r'^/api/incidents/\d+/demo-effect$'))
+
 
 def nw(request: Request):
     return request.app.state.nightwatch
+
+
+def effects_live() -> bool:
+    """Outward effects reach real systems (or are granted without a human)."""
+    return bool(os.getenv('SLACK_BOT_TOKEN')) or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1'
+
+
+def auth_required(settings) -> bool:
+    """A key is mandatory whenever a real model (cost) or live effects are configured. Only the scripted demo with no
+    live effects may run open, and then only if no key was set at all."""
+    return bool(os.getenv('NIGHTWATCH_API_KEY')) or not settings.scripted or effects_live()
+
+
+def _presented(request: Request) -> str | None:
+    auth = request.headers.get('authorization', '')
+    if auth[:7].lower() == 'bearer ':
+        return auth[7:].strip()
+    return request.headers.get('x-api-key')
+
+
+def _matches(presented: str | None, *secrets: str | None) -> bool:
+    if not presented:
+        return False
+    ok = False
+    for secret in secrets:
+        if secret:   # compare against every configured secret (constant time each), no early exit
+            ok |= hmac.compare_digest(presented.encode(), secret.encode())
+    return ok
+
+
+class RateLimiter:
+    """Small in-process sliding-window limiter (per client and endpoint group). Per process only: it bounds abuse of
+    an open demo, it is not a distributed quota (the admission budgets in Postgres are the real cost cap)."""
+
+    def __init__(self, limit: int, window_s: float = 60.0):
+        self.limit, self.window_s = limit, window_s
+        self.hits: dict[tuple[str, str], deque] = {}
+
+    def allow(self, key: tuple[str, str]) -> bool:
+        now = time.monotonic()
+        q = self.hits.setdefault(key, deque())
+        while q and now - q[0] > self.window_s:
+            q.popleft()
+        if len(q) >= self.limit:
+            return False
+        q.append(now)
+        if len(self.hits) > 10_000:       # bound memory under many client addresses
+            self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] <= self.window_s}
+        return True
+
+
+def _limiter(request: Request) -> RateLimiter:
+    worker = nw(request)
+    lim = getattr(worker, '_api_limiter', None)
+    if lim is None:
+        lim = worker._api_limiter = RateLimiter(int(os.getenv('NIGHTWATCH_RATE_LIMIT_PER_MIN', '20')))
+    return lim
+
+
+@app.middleware('http')
+async def authenticate(request: Request, call_next):
+    path = request.url.path
+    if path in _OPEN_PATHS or path.startswith(_OPEN_PREFIXES):
+        return await call_next(request)
+    settings = nw(request).settings
+    key = os.getenv('NIGHTWATCH_API_KEY')
+    webhook = os.getenv('WEBHOOK_TOKEN') if path.startswith('/alerts/') else None
+    if auth_required(settings) or webhook:
+        if not key and not webhook:
+            # Fail closed: a real model or live effects with no key configured would leave cost and Slack open.
+            return JSONResponse({'detail': 'API key required: set NIGHTWATCH_API_KEY'}, status_code=401,
+                                headers={'WWW-Authenticate': 'Bearer'})
+        if not _matches(_presented(request), key, webhook):
+            return JSONResponse({'detail': 'invalid or missing API key'}, status_code=401,
+                                headers={'WWW-Authenticate': 'Bearer'})
+    if request.method == 'POST':
+        for i, pattern in enumerate(_EXPENSIVE):
+            if pattern.match(path):
+                client = request.client.host if request.client else 'unknown'
+                if not _limiter(request).allow((client, str(i))):
+                    return JSONResponse({'detail': 'rate limited'}, status_code=429, headers={'Retry-After': '60'})
+                break
+    return await call_next(request)
+
+
+async def _bounded_body(request: Request, cap: int) -> bytes:
+    declared = request.headers.get('content-length')
+    if declared and declared.isdigit() and int(declared) > cap:
+        raise HTTPException(413, f'body larger than {cap} bytes')
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > cap:
+            raise HTTPException(413, f'body larger than {cap} bytes')
+    return bytes(body)
 
 
 @app.get('/healthz')
@@ -63,17 +174,20 @@ async def prometheus():
 
 @app.post('/alerts/{source}')
 async def alerts(source: str, request: Request):
+    if len(source) > 64:
+        raise HTTPException(422, 'source too long')
+    body = await _bounded_body(request, MAX_ALERT_BODY)
     try:
-        raw = await request.json()
-    except ValueError:
+        raw = json.loads(body)
+    except (ValueError, UnicodeDecodeError):
         raise HTTPException(400, 'body must be valid JSON')
     if not isinstance(raw, dict):
         raise HTTPException(422, 'body must be a JSON object')
-    if len(source) > 64:
-        raise HTTPException(422, 'source too long')
     alerts = explode(source, raw)           # one webhook can carry many alerts, or only a resolution
     if not alerts:
         return {'ignored': True, 'alerts': 0}
+    if len(alerts) > MAX_ALERTS_PER_WEBHOOK:
+        raise HTTPException(413, f'at most {MAX_ALERTS_PER_WEBHOOK} alerts per webhook')
     results = [asdict(await nw(request).ingest(source, a)) for a in alerts]
     return results[0] if len(results) == 1 else {'alerts': len(results), 'results': results}
 
@@ -113,22 +227,30 @@ async def replay(scenario: str, request: Request):
 
 @app.post('/api/flood')
 async def flood(request: Request, n: int = 40):
+    worker = nw(request)
+    if not worker.settings.scripted:
+        raise HTTPException(404, 'flood is a demo endpoint (scripted model only)')
     if n < 1 or n > 1000:
         raise HTTPException(400, 'n must be between 1 and 1000')
     token = uuid.uuid4().hex
     duplicates = 0
+    # The flood runs in its own org: it shows queueing against that org's budgets without consuming the budget that
+    # genuine alerts of the real org need.
+    flood_settings = worker.settings.replace(corr_mode='live', org=FLOOD_ORG)
     for i in range(n):
         key = i if i % 5 else max(0, i - 1)
         raw = {'source_alert_id': f'{token}-{key}', 'title': 'service outage' if key < n // 2 else f'alert {key}', 'service': 'outage' if key < n // 2 else f'service-{key}', 'severity': 'high'}
-        worker = nw(request)
-        result = await ingest_alert(worker.db, worker.settings.replace(corr_mode='live'), 'flood', raw, start_run=worker.start_run)
+        result = await ingest_alert(worker.db, flood_settings, 'flood', raw, start_run=worker.start_run)
         duplicates += int(result.duplicate)
     return {'sent': n, 'duplicates': duplicates}
 
 
 @app.get('/api/incidents')
-async def incidents(request: Request):
-    rows = await nw(request).db.fetch('SELECT id,status,severity,service,title,alert_count,queue_reason,unfinished_reason FROM incidents ORDER BY id DESC')
+async def incidents(request: Request, limit: int = 200, before_id: int | None = None):
+    if limit < 1 or limit > 1000:
+        raise HTTPException(400, 'limit must be between 1 and 1000')
+    rows = await nw(request).db.fetch('SELECT id,status,severity,service,title,alert_count,queue_reason,unfinished_reason FROM incidents '
+                                      'WHERE ($2::bigint IS NULL OR id < $2) ORDER BY id DESC LIMIT $1', limit, before_id)
     return [{**dict(r), 'reason_text': REASON_TEXT.get(r['queue_reason'])} for r in rows]
 
 
@@ -156,6 +278,9 @@ async def continue_incident(incident_id: int, request: Request):
 
 @app.post('/api/incidents/{incident_id}/demo-effect')
 async def demo_effect(incident_id: int, request: Request, fault: str | None = None):
+    # Demo only: it authorizes an outward post by policy, which outside the scripted demo must wait for a human grant.
+    if not nw(request).settings.scripted or effects_live():
+        raise HTTPException(404, 'demo-effect is a demo endpoint (scripted model, no live effects)')
     if fault not in (None, 'drop_response'):
         raise HTTPException(400, 'unknown fault')
     try:

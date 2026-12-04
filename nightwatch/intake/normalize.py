@@ -67,8 +67,20 @@ def normalize_severity(value: str | None) -> str | None:
     return _SEVERITY_ALIASES.get(v) or (v if v in SEVERITY_RANK else None)
 
 
+def strip_nul(value: Any) -> Any:
+    """Postgres text/jsonb cannot hold U+0000; real alert bodies occasionally contain it."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {strip_nul(k): strip_nul(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [strip_nul(v) for v in value]
+    return value
+
+
 def normalize(source: str, raw: Any) -> NormalizedAlert:
-    src = (source or "unknown").strip().lower() or "unknown"
+    src = strip_nul((source or "unknown")).strip().lower() or "unknown"
+    raw = strip_nul(raw)
     payload: dict[str, Any] = raw if isinstance(raw, dict) else {"raw": raw}
     # Nested spots where monitoring tools put the interesting fields.
     layers = [payload]

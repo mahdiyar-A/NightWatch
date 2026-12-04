@@ -58,7 +58,15 @@ async def prometheus():
 
 @app.post('/alerts/{source}')
 async def alerts(source: str, request: Request):
-    result = await nw(request).ingest(source, await request.json())
+    try:
+        raw = await request.json()
+    except ValueError:
+        raise HTTPException(400, 'body must be valid JSON')
+    if not isinstance(raw, dict):
+        raise HTTPException(422, 'body must be a JSON object')
+    if len(source) > 64:
+        raise HTTPException(422, 'source too long')
+    result = await nw(request).ingest(source, raw)
     return asdict(result)
 
 

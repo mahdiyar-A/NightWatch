@@ -22,6 +22,9 @@ def build_registry_from_env(settings, scenario_provider=None):
                 repos[service.strip()] = repo.strip()
         if repos:
             registry.register(GitHubProvider(os.environ['GITHUB_TOKEN'], repos))
+    if os.getenv('RUNBOOKS_DIR'):
+        from nightwatch.runbooks import RunbookProvider, RunbookStore
+        registry.register(RunbookProvider(RunbookStore(os.environ['RUNBOOKS_DIR'])))
     return registry
 
 

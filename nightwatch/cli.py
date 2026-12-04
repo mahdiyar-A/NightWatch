@@ -129,3 +129,10 @@ def chaos(trials: int = 2, out: str = 'chaos/RESULTS.md'):
     Path(out).write_text(md, encoding='utf-8')
     typer.echo(md)
     raise typer.Exit(0 if all(t.ok for t in results) else 1)
+
+
+@app.command('mcp')
+def mcp_command(http: bool = False):
+    """Run the MCP server over stdio or streamable HTTP."""
+    from .mcp_server import _serve
+    asyncio.run(_serve(http))

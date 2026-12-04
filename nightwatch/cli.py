@@ -138,3 +138,22 @@ def mcp_command(http: bool = False):
     """Run the MCP server over stdio or streamable HTTP."""
     from .mcp_server import _serve
     asyncio.run(_serve(http))
+
+
+models_app = typer.Typer(help='Inspect the model fleet')
+app.add_typer(models_app, name='models')
+
+
+@models_app.command('check')
+def models_check():
+    """Load the model fleet, probe real tool calling on each model, and print what each is trusted with."""
+    from .config import get_settings
+    from .llm.factory import build_llm
+    s = get_settings()
+    if not s.models_config:
+        raise typer.BadParameter('set MODELS_CONFIG (see models.yaml) and the API keys it names in .env')
+    llm = build_llm(s)
+    probes = {p['model']: p for p in asyncio.run(llm.probe())}
+    for row in llm.status():
+        p = probes[row['name']]
+        typer.echo(f"{row['name']:<16} {row['model']:<34} tier={row['tier']:<9} tools={'ok' if p['tools_ok'] else 'FAIL'} {p['detail']}")

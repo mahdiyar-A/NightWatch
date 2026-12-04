@@ -45,6 +45,21 @@ def env_str(name: str, default: str) -> str:
     return raw or default
 
 
+def load_dotenv(path: str = ".env") -> None:
+    """Minimal .env reader (KEY=VALUE, # comments). Real environment variables always win; secrets stay in the
+    git-ignored file and are never logged."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.split(" #")[0].strip().strip('"').strip("'"))
+    except FileNotFoundError:
+        pass
+
+
 @dataclass(frozen=True)
 class Settings:
     # --- admission (P1) ---
@@ -120,6 +135,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        load_dotenv()
         d = cls()
         mode = lambda n, dflt: (env_str(n, dflt).lower() if env_str(n, dflt).lower() in ("off", "shadow", "live") else dflt)  # noqa: E731
         return cls(

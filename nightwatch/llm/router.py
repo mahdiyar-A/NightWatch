@@ -188,6 +188,7 @@ class ModelRouter:
                 why = "" if ok else "did not produce a correct echo(7) call"
             except Exception as e:  # noqa: BLE001 - a probe must never raise
                 why = f"{type(e).__name__}: {e}"
+                p.unhealthy_until = self.clock() + 300.0   # unreachable (e.g. Ollama not running): stop trying for a while
             p.supports_tools = ok
             if not ok and p.tier > Tier.LIGHT:
                 log.warning("model %s failed the tool-call probe (%s); capped to light, tool-free jobs", p.name, why)

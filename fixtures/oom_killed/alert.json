@@ -1,0 +1,1 @@
+{"source":"fixtures","source_alert_id":"oom-001","title":"checkout-api pod restarting (CrashLoopBackOff)","service":"checkout-api","severity":"critical","fired_at":"2026-03-02T14:05:00Z","payload":{"namespace":"prod","pod":"checkout-api-7d9f8b-xk2lp"}}

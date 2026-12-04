@@ -1,0 +1,4 @@
+root_cause: checkout-api container is OOMKilled because its 256Mi memory limit is too low for the in-memory cart cache
+required_evidence: [log-002, k8s-001, metric-mem-001]
+red_herrings: [log-005]
+keywords: [OOMKilled, memory limit, 256Mi, out of memory]

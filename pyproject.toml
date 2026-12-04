@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nightwatch"
+version = "0.1.0"
+description = "NightWatch: an autonomous incident investigator with crash-safe side effects"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "asyncpg>=0.29",
+  "psycopg[binary]>=3.2",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "pydantic>=2.6",
+  "httpx>=0.27",
+  "pyyaml>=6",
+  "anthropic>=0.40",
+  "typer>=0.12",
+  "rich>=13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "hypothesis>=6"]
+
+[project.scripts]
+nightwatch = "nightwatch.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["nightwatch*"]
+
+[tool.setuptools.package-data]
+nightwatch = ["schema.sql", "roles/*.md", "web/*.html", "safety/*.yaml", "correlation/*.yaml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = ["real_model: needs ANTHROPIC_API_KEY and network (T12 real-model leg)"]

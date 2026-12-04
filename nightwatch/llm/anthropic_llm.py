@@ -1,0 +1,112 @@
+"""Anthropic implementation of the LLM interface (tool calling + structured output)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+from typing import Any
+
+import anthropic
+from pydantic import BaseModel
+
+from .base import LLMError, LLMResponse, Message, ToolCall, ToolDef, Usage
+
+log = logging.getLogger("nightwatch.llm")
+
+
+def _to_api_messages(messages: list[Message]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        if m.role == "user":
+            out.append({"role": "user", "content": m.content or "(empty)"})
+        elif m.role == "assistant":
+            blocks: list[dict[str, Any]] = []
+            if m.content:
+                blocks.append({"type": "text", "text": m.content})
+            for tc in m.tool_calls:
+                blocks.append({"type": "tool_use", "id": tc.id, "name": tc.name, "input": tc.args})
+            out.append({"role": "assistant", "content": blocks or [{"type": "text", "text": "(empty)"}]})
+        else:  # tool result -> user turn; consecutive results merge into one turn
+            block = {"type": "tool_result", "tool_use_id": m.tool_call_id,
+                     "content": m.content or "(empty)", "is_error": m.is_error}
+            if out and out[-1]["role"] == "user" and isinstance(out[-1]["content"], list):
+                out[-1]["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
+    return out
+
+
+class AnthropicLLM:
+    def __init__(self, api_key: str | None = None, default_model: str = "claude-sonnet-5-5",
+                 max_retries: int = 4):
+        self.client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0)
+        self.default_model = default_model
+        self.max_retries = max_retries
+        self.usage = Usage()
+
+    async def _call(self, **kw: Any) -> Any:
+        """Retry rate limits / overloads with exponential backoff + jitter, honoring Retry-After."""
+        for attempt in range(self.max_retries + 1):
+            try:
+                return await self.client.messages.create(**kw)
+            except anthropic.RateLimitError as e:
+                delay = _retry_after(e) or min(30.0, 2.0 ** attempt)
+                err = LLMError(f"rate limited: {e}", retryable=True, retry_after=delay)
+            except (anthropic.APIConnectionError, anthropic.InternalServerError) as e:
+                delay = min(30.0, 2.0 ** attempt)
+                err = LLMError(f"transient api error: {e}", retryable=True)
+            except anthropic.APIStatusError as e:
+                if e.status_code == 529:
+                    delay = min(30.0, 2.0 ** attempt)
+                    err = LLMError(f"overloaded: {e}", retryable=True)
+                else:
+                    raise LLMError(f"api error {e.status_code}: {e}") from e
+            if attempt >= self.max_retries:
+                raise err
+            await asyncio.sleep(delay + random.uniform(0, 0.5))
+        raise LLMError("unreachable")
+
+    async def complete(self, *, system, messages, tools=None, model=None, max_tokens=4096,
+                       tool_choice="auto", purpose="") -> LLMResponse:
+        kw: dict[str, Any] = dict(model=model or self.default_model, max_tokens=max_tokens,
+                                  system=system, messages=_to_api_messages(messages))
+        if tools:
+            kw["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
+                           for t in tools]
+            if tool_choice == "any":
+                kw["tool_choice"] = {"type": "any"}
+            elif tool_choice == "none":
+                kw["tool_choice"] = {"type": "none"}
+            elif tool_choice not in ("auto", ""):
+                kw["tool_choice"] = {"type": "tool", "name": tool_choice}
+        resp = await self._call(**kw)
+        text = "".join(b.text for b in resp.content if b.type == "text")
+        calls = [ToolCall(b.id, b.name, dict(b.input)) for b in resp.content if b.type == "tool_use"]
+        usage = Usage(resp.usage.input_tokens, resp.usage.output_tokens)
+        self.usage.add(usage)
+        return LLMResponse(text=text, tool_calls=calls, usage=usage, stop_reason=resp.stop_reason or "")
+
+    async def structured(self, *, system, messages, schema: type[BaseModel], model=None,
+                         max_tokens=4096, purpose=""):
+        tool = ToolDef("submit", f"Submit the {schema.__name__} result.", schema.model_json_schema())
+        r = await self.complete(system=system, messages=messages, tools=[tool], model=model,
+                                max_tokens=max_tokens, tool_choice="submit", purpose=purpose)
+        if not r.tool_calls:
+            raise LLMError("model did not return structured output")
+        return schema.model_validate(r.tool_calls[0].args)
+
+
+def _retry_after(e: anthropic.RateLimitError) -> float | None:
+    try:
+        v = e.response.headers.get("retry-after")
+        return float(v) if v else None
+    except Exception:
+        return None
+
+
+def make_llm(provider: str, **kw: Any):
+    from .fake import FakeLLM
+    if provider == "anthropic":
+        return AnthropicLLM(**kw)
+    return FakeLLM(**kw)

@@ -1,0 +1,1 @@
+[{"id":"TKT-88","title":"checkout-api OOM after cache change","body":"memory limit too low after cache growth","ts":"2025-11-01T10:00:00Z","resolution":"raised memory limit to 512Mi"}]

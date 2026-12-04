@@ -1,0 +1,2 @@
+[{"id":"metric-mem-001","metric":"container_memory_working_set_bytes","service":"checkout-api","points":[
+ {"ts":"2026-03-02T14:00:00Z","value":180000000},{"ts":"2026-03-02T14:02:00Z","value":248000000},{"ts":"2026-03-02T14:03:30Z","value":268000000}]}]

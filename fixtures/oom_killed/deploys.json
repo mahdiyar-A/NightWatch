@@ -1,0 +1,1 @@
+[{"id":"deploy-001","service":"checkout-api","ts":"2026-03-02T13:20:00Z","kind":"deploy","sha":"a1b2c3d","author":"dana","summary":"enable cart cache v2 (larger working set)","deployed":true}]

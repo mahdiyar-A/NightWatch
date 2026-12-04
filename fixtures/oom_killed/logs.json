@@ -1,0 +1,6 @@
+[
+ {"id":"log-001","ts":"2026-03-02T14:00:10Z","service":"checkout-api","level":"info","message":"cart cache warmed: 41200 entries"},
+ {"id":"log-002","ts":"2026-03-02T14:03:41Z","service":"checkout-api","level":"error","message":"container killed: reason=OOMKilled exit_code=137 memory.limit=256Mi"},
+ {"id":"log-003","ts":"2026-03-02T14:04:10Z","service":"checkout-api","level":"warn","message":"restarting after exit code 137 (restart #4)"},
+ {"id":"log-005","ts":"2026-03-02T14:02:00Z","service":"checkout-api","level":"warn","message":"upstream payments-gw latency 480ms (normal)"}
+]

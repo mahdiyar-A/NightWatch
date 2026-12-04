@@ -8,7 +8,7 @@ from nightwatch.analyzers import Signal
 from nightwatch.config import Settings
 from nightwatch.dispatch import run_investigation
 from nightwatch.llm import FakeLLM
-from nightwatch.models import SubAgentInput, TriageDecision
+from nightwatch.models import InvestigatorTask, TriageDecision
 from nightwatch.providers import FixtureProvider, ProviderRegistry
 from nightwatch.providers.base import CallContext
 from nightwatch.providers.simple_gateway import SimpleGateway
@@ -132,7 +132,7 @@ async def test_dispatcher_runs_analyzers_on_what_the_investigator_retrieved(db, 
 
     def respond(req):
         if req.purpose == "triage":
-            return TriageDecision(mode="single", inputs=[SubAgentInput(agent_id="sa_e", role_name="signal_analyst",
+            return TriageDecision(mode="single", inputs=[InvestigatorTask(agent_id="sa_e", role_name="signal_analyst",
                                                                        purpose="errors")], rationale="r")
         if req.purpose == "synthesis":
             return decision(("Deploy a1b2c3d regressed checkout", ["sa_e"], ["deploy-001"]))

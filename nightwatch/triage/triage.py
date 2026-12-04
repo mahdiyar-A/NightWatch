@@ -13,7 +13,7 @@ from typing import Iterable
 from .. import metrics
 from ..agents.contracts import AgentEnv
 from ..llm import Message
-from ..models import SubAgentInput, TriageDecision
+from ..models import InvestigatorTask, TriageDecision
 from .filters import GENERALIST, FilterOutcome, filter_plan
 from ..telemetry import traced
 
@@ -72,7 +72,7 @@ async def journal_outcome(env: AgentEnv, stage: str, outcome: FilterOutcome) -> 
 
 
 async def apply_plan_filters(
-    env: AgentEnv, raw: list[SubAgentInput], severity: str | None, services: list[str], *,
+    env: AgentEnv, raw: list[InvestigatorTask], severity: str | None, services: list[str], *,
     stage: str, reserved_ids: Iterable[str] = (), max_inputs: int | None = None, empty_fallback: bool = True,
 ) -> FilterOutcome:
     """Run the P3 filters over a proposed wave and journal each step. Used for the initial plan and,
@@ -119,5 +119,5 @@ async def triage_incident(env: AgentEnv, incident_brief: str, severity: str | No
             return await _fallback(env, severity, services, f"{type(exc).__name__}: {exc}")
         except Exception:  # journal/registry broken as well: still return a valid plan
             return TriageDecision(mode="single", rationale="fallback to single generalist",
-                                  inputs=[SubAgentInput(agent_id="sa_generalist", role_name=GENERALIST,
+                                  inputs=[InvestigatorTask(agent_id="sa_generalist", role_name=GENERALIST,
                                                         purpose="Broad first-pass investigation of the incident.")])

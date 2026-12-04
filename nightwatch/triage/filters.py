@@ -1,6 +1,6 @@
 """Deterministic plan filters: the model proposes, this code disposes.
 
-`filter_plan` is a pure function (no I/O, never raises on any list of SubAgentInput) so it can be
+`filter_plan` is a pure function (no I/O, never raises on any list of InvestigatorTask) so it can be
 property-tested exhaustively. It returns the bounded, valid plan plus one `FilterStep` per filter
 recording exactly what that step dropped; the caller journals those steps.
 
@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from ..config import Settings
-from ..models import SubAgentInput, TriageDecision
+from ..models import InvestigatorTask, TriageDecision
 
 GENERALIST = "generalist"
 LOW_SEVERITIES = frozenset({"low", "info"})
@@ -43,7 +43,7 @@ class FilterStep:
 
 @dataclass
 class FilterOutcome:
-    inputs: list[SubAgentInput]
+    inputs: list[InvestigatorTask]
     steps: list[FilterStep]
     fallback: str | None = None      # why the whole model plan was replaced by `generalist`, if it was
 
@@ -52,7 +52,7 @@ class FilterOutcome:
                               inputs=list(self.inputs), rationale=rationale)
 
 
-def _brief(i: SubAgentInput) -> dict[str, Any]:
+def _brief(i: InvestigatorTask) -> dict[str, Any]:
     return {"agent_id": i.agent_id, "role_name": i.role_name}
 
 
@@ -87,7 +87,7 @@ def _fresh_id(used: set[str], counter: list[int]) -> str:
 
 
 def filter_plan(
-    raw: list[SubAgentInput] | None,
+    raw: list[InvestigatorTask] | None,
     *,
     allowed_roles: set[str] | None,
     severity: str | None,
@@ -98,7 +98,7 @@ def filter_plan(
     empty_fallback: bool = True,
 ) -> FilterOutcome:
     """Turn whatever the model proposed into a valid, bounded wave. See module docstring."""
-    plan = [i for i in (raw or []) if isinstance(i, SubAgentInput)]
+    plan = [i for i in (raw or []) if isinstance(i, InvestigatorTask)]
     steps: list[FilterStep] = []
     fallback: str | None = None
     reserved = {x for x in reserved_ids if isinstance(x, str)}
@@ -110,7 +110,7 @@ def filter_plan(
                                 "role registry unreadable: generalist alone"))
         plan, fallback = [], "registry_unreadable"
     else:
-        kept: list[SubAgentInput] = []
+        kept: list[InvestigatorTask] = []
         dropped: list[dict[str, Any]] = []
         for i in plan:
             role = _resolve_role(i.role_name, allowed_roles)
@@ -140,7 +140,7 @@ def filter_plan(
     claimed: set[str] = set()
     counter = [0]
     renamed: list[dict[str, Any]] = []
-    out: list[SubAgentInput] = []
+    out: list[InvestigatorTask] = []
     for i, c in zip(plan, cleaned):
         if c and c in first_seen and c not in claimed:
             claimed.add(c)
@@ -185,7 +185,7 @@ def filter_plan(
         fallback = fallback or "empty_plan"
         gid = _fresh_id(used, counter) if "sa_generalist" in used else "sa_generalist"
         used.add(gid)
-        plan = [SubAgentInput(agent_id=gid, role_name=GENERALIST,
+        plan = [InvestigatorTask(agent_id=gid, role_name=GENERALIST,
                               purpose="Broad first-pass investigation of the incident across all available evidence.")]
         steps.append(FilterStep("empty_plan_generalist", 0, 1, [], f"fallback={fallback}"))
     else:

@@ -8,12 +8,12 @@ from test_t4_support import VALID_BODY, WINDOW, HangingProvider, doc_meta, make_
 from nightwatch.agents import subagent
 from nightwatch.agents.subagent import TERMINAL_TOOL, run_subagent
 from nightwatch.llm import FakeLLM, text_response, tool_response
-from nightwatch.models import SubAgentInput
+from nightwatch.models import InvestigatorTask
 from nightwatch.providers import FixtureProvider, ToolSpec
 from test_t4_support import ROOT
 
 HANG_SPEC = ToolSpec("hung_tool", "never returns", {"type": "object", "properties": {}}, "logs", timeout_s=120)
-INP = SubAgentInput(agent_id="sa_t", role_name="generalist", purpose="find the cause")
+INP = InvestigatorTask(agent_id="sa_t", role_name="generalist", purpose="find the cause")
 
 
 def fixture_provider():

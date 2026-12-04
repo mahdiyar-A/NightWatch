@@ -15,7 +15,7 @@ from typing import Awaitable, Callable
 from .. import metrics
 from ..agents.contracts import AgentEnv, FindingRef
 from ..analyzers import RecordingGateway, Signal, run_analyzers
-from ..models import SubAgentInput
+from ..models import InvestigatorTask
 from ..safety.output_rail import EVENT_KIND, security_notes
 from ..synthesis import Report, StoredFinding, SynthesisOutput, build_report, load_findings, synthesize
 from ..triage import apply_plan_filters, triage_incident
@@ -32,7 +32,7 @@ def _default_run_subagent() -> RunSubagent:
     return run_subagent
 
 
-def _failed_ref(inp: SubAgentInput, wave: int, exc: BaseException) -> FindingRef:
+def _failed_ref(inp: InvestigatorTask, wave: int, exc: BaseException) -> FindingRef:
     """run_subagent promises never to raise; if it does anyway, the branch still shows up as a failed one."""
     return FindingRef(agent_id=inp.agent_id or "unknown", role=inp.role_name or "generalist", wave=wave,
                       status="failed", strength="inconclusive", storage_uri=None,
@@ -40,7 +40,7 @@ def _failed_ref(inp: SubAgentInput, wave: int, exc: BaseException) -> FindingRef
 
 
 @traced("wave", attrs=lambda env, inputs, wave, *a, **k: {"nightwatch.wave": wave, "nightwatch.agents": len(inputs), "nightwatch.run_id": env.run_id})
-async def run_wave(env: AgentEnv, inputs: list[SubAgentInput], wave: int, incident_brief: str,
+async def run_wave(env: AgentEnv, inputs: list[InvestigatorTask], wave: int, incident_brief: str,
                    run_subagent: RunSubagent) -> list[FindingRef]:
     """Run one wave of investigators in parallel. One branch crashing never cancels its siblings."""
     await env.journal.append(env.run_id, "dispatch.wave_started", {
@@ -128,7 +128,7 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
                 signals = await _analyze(env, recorder, wave)
             result = await synthesize(env, incident_brief, wave, signals=signals)     # may raise -> partial report
             decision = result.decision
-            if not decision.needs_more_research:
+            if not decision.wants_follow_up:
                 break
             if wave + 1 >= env.settings.max_synthesis_waves:
                 await env.journal.append(env.run_id, "synthesis.followups_ignored", {
@@ -138,7 +138,7 @@ async def run_investigation(env: AgentEnv, incident_brief: str, severity: str | 
             # caps, severity), with the follow-up cap on top. An empty result ends research: we do not
             # invent a `generalist` follow-up the model did not ask for.
             outcome = await apply_plan_filters(
-                env, decision.follow_up_inputs, severity, services, stage=f"followup_{wave + 1}",
+                env, decision.follow_ups, severity, services, stage=f"followup_{wave + 1}",
                 reserved_ids=used_ids, max_inputs=env.settings.max_followups, empty_fallback=False)
             if not outcome.inputs:
                 await env.journal.append(env.run_id, "synthesis.followups_ignored", {

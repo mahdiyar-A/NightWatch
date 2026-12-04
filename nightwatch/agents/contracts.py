@@ -12,7 +12,7 @@ from ..config import Settings
 from ..db import Database
 from ..journal import Journal
 from ..llm import LLM
-from ..models import SubAgentInput
+from ..models import InvestigatorTask
 from ..progress import NullProgress, ProgressSink
 from ..providers.base import ToolGateway
 
@@ -69,11 +69,11 @@ class FindingRef:
 
 
 # Public entry point implemented in nightwatch/agents/subagent.py:
-#   async def run_subagent(env: AgentEnv, inp: SubAgentInput, *, wave: int, incident_brief: str) -> FindingRef
+#   async def run_subagent(env: AgentEnv, inp: InvestigatorTask, *, wave: int, incident_brief: str) -> FindingRef
 # It never raises: any failure becomes a stored `failed` stub and a FindingRef.
 # Public entry points implemented in nightwatch/triage and nightwatch/synthesis:
 #   async def triage_incident(env: AgentEnv, incident_brief: str, severity: str|None, services: list[str]) -> TriageDecision
 #   async def synthesize(env: AgentEnv, incident_brief: str, wave: int) -> SynthesisResult   (see synthesis package)
 #   async def run_investigation(env: AgentEnv, incident_brief: str, severity, services) -> Report   (dispatcher; triage ->
 #       parallel run_subagent -> synthesize, <= max_synthesis_waves)
-__all__ = ["Role", "RoleRegistry", "AgentEnv", "FindingRef", "SubAgentInput"]
+__all__ = ["Role", "RoleRegistry", "AgentEnv", "FindingRef", "InvestigatorTask"]

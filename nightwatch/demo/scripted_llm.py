@@ -43,7 +43,7 @@ class ScriptedLLM:
             text = "\n".join(m.content for m in messages)
             citations = [c for c in truth.required_evidence if c in text]
             causes = [c.root_cause for c in truth.causes]
-            return schema.model_validate({"needs_more_research": False,
+            return schema.model_validate({"wants_follow_up": False,
                 "summary": " ".join([truth.root_cause, *causes]),
                 "hypotheses": [{"statement": cause, "supporting_agents": ["sa_signal_analyst", "sa_change_analyst", "sa_state_inspector"],
                                   "citations": citations, "reasoning": "The retrieved incident records support this cause."} for cause in causes],

@@ -54,7 +54,7 @@ FINDING_STATUSES = frozenset({"succeeded", "failed", "timeout", "cancelled", "in
 FINDING_STRENGTHS = frozenset({"strong", "moderate", "weak", "inconclusive"})
 
 # --- plans (P3 / P6) ---
-class SubAgentInput(BaseModel):
+class InvestigatorTask(BaseModel):
     """One investigator the lead wants to run. Ids are suggestions; code may rename them."""
     agent_id: str | None = None
     role_name: str | None = None
@@ -63,12 +63,12 @@ class SubAgentInput(BaseModel):
 
 class TriageDecision(BaseModel):
     mode: Literal["single", "fanout"] = "single"
-    inputs: list[SubAgentInput] = Field(default_factory=list)
+    inputs: list[InvestigatorTask] = Field(default_factory=list)
     rationale: str = ""
 
 
 class SynthesisDecision(BaseModel):
-    needs_more_research: bool = False
-    follow_up_inputs: list[SubAgentInput] = Field(default_factory=list)
+    wants_follow_up: bool = False
+    follow_ups: list[InvestigatorTask] = Field(default_factory=list)
     rationale: str = ""
     summary: str = ""

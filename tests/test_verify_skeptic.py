@@ -170,7 +170,7 @@ async def test_dispatcher_runs_verification_after_the_last_wave(make_env, db):
     from test_analyzers_confidence import Roles, decision
     from nightwatch.agents.contracts import FindingRef
     from nightwatch.dispatch import run_investigation
-    from nightwatch.models import SubAgentInput, TriageDecision
+    from nightwatch.models import InvestigatorTask, TriageDecision
     make, run, gw = make_env
 
     async def investigator(env, inp, *, wave, incident_brief):
@@ -183,7 +183,7 @@ async def test_dispatcher_runs_verification_after_the_last_wave(make_env, db):
 
     def respond(req):
         if req.purpose == "triage":
-            return TriageDecision(mode="single", inputs=[SubAgentInput(agent_id="sa_e", role_name="signal_analyst",
+            return TriageDecision(mode="single", inputs=[InvestigatorTask(agent_id="sa_e", role_name="signal_analyst",
                                                                        purpose="errors")], rationale="r")
         if req.purpose == "synthesis":
             return decision(("Deploy a1b2c3d regressed checkout", ["sa_e"], ["deploy-001"]))

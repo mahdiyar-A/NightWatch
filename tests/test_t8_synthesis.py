@@ -17,7 +17,7 @@ from nightwatch.db import Database
 from nightwatch.dispatch import run_investigation
 from nightwatch.journal import Journal
 from nightwatch.llm import FakeLLM, LLMError
-from nightwatch.models import SubAgentInput, TriageDecision
+from nightwatch.models import InvestigatorTask, TriageDecision
 from nightwatch.synthesis import (HypothesisDraft, StoredFinding, SynthesisOutput, TimelineDraft, build_report,
                                   compute_confidence, confidence_rank, render_findings, synthesize)
 
@@ -119,9 +119,9 @@ def responder(plan_inputs, synth):
     return r
 
 
-PLAN3 = [SubAgentInput(agent_id="sa_err", role_name="signal_analyst", purpose="errors"),
-         SubAgentInput(agent_id="sa_chg", role_name="change_analyst", purpose="changes"),
-         SubAgentInput(agent_id="sa_rt", role_name="state_inspector", purpose="runtime")]
+PLAN3 = [InvestigatorTask(agent_id="sa_err", role_name="signal_analyst", purpose="errors"),
+         InvestigatorTask(agent_id="sa_chg", role_name="change_analyst", purpose="changes"),
+         InvestigatorTask(agent_id="sa_rt", role_name="state_inspector", purpose="runtime")]
 SECTIONS = ["## Root-cause hypotheses (ranked)", "## Timeline", "## Evidence", "## What was ruled out",
             "## Not checked", "## Next actions"]
 
@@ -182,7 +182,7 @@ async def test_synthesis_raising_ends_run_with_partial_report(db, env_factory):
 
 async def test_garbage_synthesis_output_is_an_error_not_a_crash(db, env_factory):
     make, _ = env_factory
-    env = make(FakeLLM(responder=responder(PLAN3, lambda req: {"needs_more_research": "maybe-ish", "hypotheses": 7})))
+    env = make(FakeLLM(responder=responder(PLAN3, lambda req: {"wants_follow_up": "maybe-ish", "hypotheses": 7})))
     rep = await run_investigation(env, "x", "high", ["api"], run_subagent=scripted_subagent(db, {}))
     assert rep.unfinished_reason == "error" and rep.evidence
 
@@ -227,15 +227,15 @@ async def test_two_waves_followups_go_through_same_filters_and_stop_at_max(db, e
         seen.append((wave, inp.agent_id, inp.role_name))
         return await base(env, inp, wave=wave, incident_brief=incident_brief)
 
-    followups = ([SubAgentInput(agent_id="sa_err", role_name="signal_analyst", purpose="dup of wave 0 id"),
-                  SubAgentInput(agent_id="h", role_name="hallucinated_role"),
-                  SubAgentInput(agent_id="t", role_name="history_reader", purpose="tickets")] +
-                 [SubAgentInput(agent_id=f"g{i}", role_name="generalist") for i in range(10)])
+    followups = ([InvestigatorTask(agent_id="sa_err", role_name="signal_analyst", purpose="dup of wave 0 id"),
+                  InvestigatorTask(agent_id="h", role_name="hallucinated_role"),
+                  InvestigatorTask(agent_id="t", role_name="history_reader", purpose="tickets")] +
+                 [InvestigatorTask(agent_id=f"g{i}", role_name="generalist") for i in range(10)])
     calls = []
 
     def synth(req):
         calls.append(1)
-        return SynthesisOutput(needs_more_research=True, follow_up_inputs=followups, summary="s")   # always wants more
+        return SynthesisOutput(wants_follow_up=True, follow_ups=followups, summary="s")   # always wants more
     s = Settings(max_followups=3)
     env = make(FakeLLM(responder=responder(PLAN3, synth)), s)
     rep = await run_investigation(env, "x", "high", ["api"], run_subagent=fake)
@@ -252,8 +252,8 @@ async def test_two_waves_followups_go_through_same_filters_and_stop_at_max(db, e
 
 async def test_followups_with_only_invalid_roles_end_research(db, env_factory):
     make, run = env_factory
-    synth = SynthesisOutput(needs_more_research=True, summary="s",
-                            follow_up_inputs=[SubAgentInput(agent_id="z", role_name="nope")])
+    synth = SynthesisOutput(wants_follow_up=True, summary="s",
+                            follow_ups=[InvestigatorTask(agent_id="z", role_name="nope")])
     rep = await run_investigation(make(FakeLLM(responder=responder(PLAN3, synth))), "x", "high", ["api"],
                                   run_subagent=scripted_subagent(db, {}))
     assert rep.waves == 1 and rep.investigators == 3

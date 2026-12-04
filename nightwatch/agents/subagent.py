@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..llm import LLMError, Message, ToolCall, ToolDef
-from ..models import SubAgentInput
+from ..models import InvestigatorTask
 from ..providers.base import CallContext, ToolResult
 from .contracts import AgentEnv, FindingRef, Role
 from .findings import (FINDINGS_TEMPLATE, MODEL_STATUSES, FindingsError, finalize_document, make_stub, one_line,
@@ -355,7 +355,7 @@ async def _safe(coro, seconds: float):
 
 @traced("subagent", attrs=lambda env, inp, *, wave, incident_brief: {"nightwatch.role": inp.role_name, "nightwatch.agent": inp.agent_id, "nightwatch.wave": wave, "nightwatch.run_id": env.run_id},
         result_attrs=lambda r: {"nightwatch.status": r.status, "nightwatch.strength": r.strength})
-async def run_subagent(env: AgentEnv, inp: SubAgentInput, *, wave: int, incident_brief: str) -> FindingRef:
+async def run_subagent(env: AgentEnv, inp: InvestigatorTask, *, wave: int, incident_brief: str) -> FindingRef:
     role = _resolve_role(env, inp.role_name)
     agent_id = (inp.agent_id or "").strip() or f"sa_{role.name}"
     st = _State(env=env, role=role, agent_id=agent_id, purpose=(inp.purpose or "").strip(), wave=wave,

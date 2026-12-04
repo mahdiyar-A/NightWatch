@@ -10,7 +10,7 @@ from hypothesis import HealthCheck, given, settings as hsettings, strategies as 
 from nightwatch.agents.contracts import AgentEnv, Role
 from nightwatch.config import Settings
 from nightwatch.llm import FakeLLM, LLMError
-from nightwatch.models import SubAgentInput, TriageDecision
+from nightwatch.models import InvestigatorTask, TriageDecision
 from nightwatch.triage import filter_plan, triage_incident
 
 ROLE_NAMES = ["signal_analyst", "change_analyst", "state_inspector", "runbook_reader", "history_reader", "generalist"]
@@ -78,7 +78,7 @@ def assert_valid(dec: TriageDecision, settings=S, allowed=frozenset(ROLE_NAMES))
 
 role_st = st.one_of(st.sampled_from(ROLE_NAMES), st.text(max_size=20), st.none())
 id_st = st.one_of(st.none(), st.sampled_from(["a", "b", "sa_dup_1", "sa_dup_2", "x/y", ""]), st.text(max_size=100))
-input_st = st.builds(SubAgentInput, agent_id=id_st, role_name=role_st, purpose=st.text(max_size=50))
+input_st = st.builds(InvestigatorTask, agent_id=id_st, role_name=role_st, purpose=st.text(max_size=50))
 plan_st = st.lists(input_st, max_size=40)
 sev_st = st.sampled_from([None, "critical", "high", "medium", "low", "info", "LOW", "weird"])
 svc_st = st.lists(st.sampled_from(["api", "db", "cache", " "]), max_size=4)
@@ -114,9 +114,9 @@ def test_triage_incident_valid_for_any_model_plan(plan, sev):
 
 
 def test_hallucinated_roles_dropped_and_journaled():
-    plan = [SubAgentInput(agent_id="a", role_name="signal_analyst", purpose="p"),
-            SubAgentInput(agent_id="b", role_name="telepathy", purpose="p"),
-            SubAgentInput(agent_id="c", role_name="change_analyst", purpose="p")]
+    plan = [InvestigatorTask(agent_id="a", role_name="signal_analyst", purpose="p"),
+            InvestigatorTask(agent_id="b", role_name="telepathy", purpose="p"),
+            InvestigatorTask(agent_id="c", role_name="change_analyst", purpose="p")]
     env = make_env(FakeLLM([TriageDecision(mode="fanout", inputs=plan)]))
     dec = run(triage_incident(env, "x", "high", ["api"]))
     assert [i.role_name for i in dec.inputs] == ["signal_analyst", "change_analyst"]
@@ -127,28 +127,28 @@ def test_hallucinated_roles_dropped_and_journaled():
 
 
 def test_duplicate_ids_renamed_collision_free():
-    plan = [SubAgentInput(agent_id="x", role_name="signal_analyst"), SubAgentInput(agent_id="x", role_name="change_analyst"),
-            SubAgentInput(agent_id="sa_dup_1", role_name="state_inspector"), SubAgentInput(agent_id=None, role_name="runbook_reader")]
+    plan = [InvestigatorTask(agent_id="x", role_name="signal_analyst"), InvestigatorTask(agent_id="x", role_name="change_analyst"),
+            InvestigatorTask(agent_id="sa_dup_1", role_name="state_inspector"), InvestigatorTask(agent_id=None, role_name="runbook_reader")]
     out = filter_plan(plan, allowed_roles=set(ROLE_NAMES), severity="high", services=[], settings=S)
     ids = [i.agent_id for i in out.inputs]
     assert ids[0] == "x" and ids[2] == "sa_dup_1" and len(set(ids)) == 4
 
 
 def test_twenty_generalist_capped_in_order():
-    plan = [SubAgentInput(agent_id=f"g{i}", role_name="generalist") for i in range(20)]
+    plan = [InvestigatorTask(agent_id=f"g{i}", role_name="generalist") for i in range(20)]
     dec = run(triage_incident(make_env(FakeLLM([TriageDecision(mode="fanout", inputs=plan)])), "x", "high", ["a"]))
     assert [i.agent_id for i in dec.inputs] == ["g0", "g1", "g2"]
 
 
 def test_wave_cap_applies_to_mixed_roles():
-    plan = [SubAgentInput(agent_id=f"a{i}", role_name=ROLE_NAMES[i % 5]) for i in range(20)]
+    plan = [InvestigatorTask(agent_id=f"a{i}", role_name=ROLE_NAMES[i % 5]) for i in range(20)]
     s = Settings(max_subagents_per_wave=4)
     dec = run(triage_incident(make_env(FakeLLM([TriageDecision(mode="fanout", inputs=plan)]), settings=s), "x", "high", ["a"]))
     assert len(dec.inputs) == 4
 
 
 def test_low_severity_single_unless_several_services():
-    plan = [SubAgentInput(agent_id="a", role_name="signal_analyst"), SubAgentInput(agent_id="b", role_name="change_analyst")]
+    plan = [InvestigatorTask(agent_id="a", role_name="signal_analyst"), InvestigatorTask(agent_id="b", role_name="change_analyst")]
     one = run(triage_incident(make_env(FakeLLM([TriageDecision(mode="fanout", inputs=plan)])), "x", "low", ["api"]))
     assert one.mode == "single" and [i.agent_id for i in one.inputs] == ["a"]
     many = run(triage_incident(make_env(FakeLLM([TriageDecision(mode="fanout", inputs=plan)])), "x", "info", ["api", "db"]))
@@ -161,7 +161,7 @@ def test_empty_plan_gives_general():
 
 
 def test_mostly_hallucinated_plan_falls_back_to_general():
-    plan = [SubAgentInput(agent_id="a", role_name="signal_analyst"), SubAgentInput(agent_id="b", role_name="nope")]
+    plan = [InvestigatorTask(agent_id="a", role_name="signal_analyst"), InvestigatorTask(agent_id="b", role_name="nope")]
     env = make_env(FakeLLM([TriageDecision(mode="fanout", inputs=plan)]))
     dec = run(triage_incident(env, "x", "high", ["a", "b"]))
     assert [i.role_name for i in dec.inputs] == ["generalist"]
@@ -170,7 +170,7 @@ def test_mostly_hallucinated_plan_falls_back_to_general():
 
 def test_single_valid_role_plan_is_kept():
     dec = run(triage_incident(make_env(FakeLLM([TriageDecision(mode="single", inputs=[
-        SubAgentInput(agent_id="a", role_name="state_inspector")])])), "x", "high", ["a"]))
+        InvestigatorTask(agent_id="a", role_name="state_inspector")])])), "x", "high", ["a"]))
     assert [i.role_name for i in dec.inputs] == ["state_inspector"]
 
 
@@ -185,7 +185,7 @@ def test_malformed_output_and_llm_exception_fall_back():
 
 
 def test_registry_unreadable_triage_is_general_alone_without_llm_call():
-    llm = FakeLLM([TriageDecision(inputs=[SubAgentInput(agent_id="a", role_name="signal_analyst")])])
+    llm = FakeLLM([TriageDecision(inputs=[InvestigatorTask(agent_id="a", role_name="signal_analyst")])])
     dec = run(triage_incident(make_env(llm, FakeRegistry(broken=True)), "x", "high", ["a"]))
     assert [i.role_name for i in dec.inputs] == ["generalist"] and not llm.calls
 
@@ -193,7 +193,7 @@ def test_registry_unreadable_triage_is_general_alone_without_llm_call():
 def test_only_roles_with_available_tools_are_offered():
     reg = FakeRegistry([mkrole("signal_analyst", ["logs"]), mkrole("state_inspector", ["runtime_state"]), mkrole("generalist", ["logs"])])
     llm = FakeLLM([TriageDecision(mode="fanout", inputs=[
-        SubAgentInput(agent_id="a", role_name="state_inspector"), SubAgentInput(agent_id="b", role_name="signal_analyst")])])
+        InvestigatorTask(agent_id="a", role_name="state_inspector"), InvestigatorTask(agent_id="b", role_name="signal_analyst")])])
     dec = run(triage_incident(make_env(llm, reg, caps=("logs",)), "x", "high", ["a"]))
     prompt = llm.calls[0].messages[0].content
     assert "signal_analyst" in prompt and "state_inspector" not in prompt

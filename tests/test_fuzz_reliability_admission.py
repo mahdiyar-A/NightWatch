@@ -64,7 +64,7 @@ async def test_queued_critical_precedes_lower_severity(db, seed):
     rng.shuffle(severities)
     for severity in severities:
         await db.execute("INSERT INTO incidents(org,status,severity,title,queue_reason,queued_at,queued_request) "
-                         "VALUES('priority','queued',$1,'test','waiting_turn',clock_timestamp(),'{}'::jsonb)", severity)
+                         "VALUES('priority','queued',$1,'test','queue_ahead',clock_timestamp(),'{}'::jsonb)", severity)
     order = []
     async def start(incident, request):
         order.append(await db.fetchval('SELECT severity FROM incidents WHERE id=$1', incident))

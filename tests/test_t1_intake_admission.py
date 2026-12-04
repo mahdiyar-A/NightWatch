@@ -58,7 +58,7 @@ async def incident(db, org="default"):
 async def mk_queued(db, severity, *, attempts=0, age_s=0, org="default"):
     return await db.fetchval(
         """INSERT INTO incidents(org, status, severity, title, queue_reason, queued_at, start_attempts, queued_request)
-           VALUES($1,'queued',$2,'t','waiting_turn', clock_timestamp() - make_interval(secs=>$3::float8), $4, '{}'::jsonb)
+           VALUES($1,'queued',$2,'t','queue_ahead', clock_timestamp() - make_interval(secs=>$3::float8), $4, '{}'::jsonb)
            RETURNING id""", org, severity, float(age_s), attempts)
 
 
@@ -112,10 +112,10 @@ async def test_concurrency_budget_queues_then_drain_starts(db):
     runs, s = FakeRuns(db), S(max_concurrent=2)
     results = [await ingest_alert(db, s, "p", al(i), start_run=runs.start_run) for i in range(3)]
     assert [r.admission.decision for r in results] == ["dispatched", "dispatched", "queued"]
-    assert results[2].admission.reason == "concurrency"
-    assert results[2].admission.reason_text == REASON_TEXT["concurrency"]
+    assert results[2].admission.reason == "at_capacity"
+    assert results[2].admission.reason_text == REASON_TEXT["at_capacity"]
     row = await db.fetchrow("SELECT status, queue_reason, queued_request FROM incidents WHERE id=$1", results[2].incident_id)
-    assert (row["status"], row["queue_reason"]) == ("queued", "concurrency")
+    assert (row["status"], row["queue_reason"]) == ("queued", "at_capacity")
     assert row["queued_request"]["incident_id"] == results[2].incident_id        # stored request is complete
     assert (await drain_once(db, s, start_run=runs.start_run)).started == []
     await runs.finish_all()
@@ -129,7 +129,7 @@ async def test_hourly_budget(db):
         out.append(await ingest_alert(db, s, "p", al(i), start_run=runs.start_run))
         await runs.finish_all()                       # slots are free; only the hourly budget binds
     assert [r.admission.decision for r in out] == ["dispatched", "dispatched", "queued"]
-    assert out[2].admission.reason == "hourly_limit"
+    assert out[2].admission.reason == "hour_budget"
 
 
 async def test_window_budget_frees_after_window(db):
@@ -138,19 +138,19 @@ async def test_window_budget_frees_after_window(db):
     for i in range(3):
         out.append(await ingest_alert(db, s, "p", al(i), start_run=runs.start_run))
         await runs.finish_all()
-    assert out[2].admission.reason == "rate_limited"
-    assert (await drain_once(db, s, start_run=runs.start_run)).blocked_reason == "rate_limited"
+    assert out[2].admission.reason == "window_budget"
+    assert (await drain_once(db, s, start_run=runs.start_run)).blocked_reason == "window_budget"
     await asyncio.sleep(1.3)
     assert (await drain_once(db, s, start_run=runs.start_run)).started == [out[2].incident_id]
 
 
-async def test_waiting_turn_when_others_are_queued_even_if_budget_is_free(db):
+async def test_queue_ahead_when_others_are_queued_even_if_budget_is_free(db):
     runs, s = FakeRuns(db), S(max_concurrent=1)
     a = await ingest_alert(db, s, "p", al(1), start_run=runs.start_run)
     b = await ingest_alert(db, s, "p", al(2), start_run=runs.start_run)       # queued: concurrency
     await runs.finish_all()
     c = await ingest_alert(db, s, "p", al(3), start_run=runs.start_run)       # budget free, but b is waiting
-    assert (c.admission.decision, c.admission.reason) == ("queued", "waiting_turn")
+    assert (c.admission.decision, c.admission.reason) == ("queued", "queue_ahead")
     assert runs.attempts[c.incident_id] == 0
     await drain_once(db, s, start_run=runs.start_run)
     assert runs.started == [a.incident_id, b.incident_id]                     # b first (older), c waits for a slot
@@ -169,7 +169,7 @@ async def test_stale_dispatch_and_stale_running_do_not_count(db):
     assert res.admission.decision == "dispatched" and res.admission.started
     # and a FRESH in-flight one does count
     res2 = await ingest_alert(db, s, "p", al(2), start_run=runs.start_run)
-    assert res2.admission.reason == "concurrency"
+    assert res2.admission.reason == "at_capacity"
 
 
 async def test_blocked_drain_stamps_reason_on_every_waiting_row(db):
@@ -177,9 +177,9 @@ async def test_blocked_drain_stamps_reason_on_every_waiting_row(db):
     await db.execute("INSERT INTO incidents(status, dispatched_at) VALUES ('dispatched', clock_timestamp())")
     ids = [await mk_queued(db, "low") for _ in range(3)]
     res = await drain_once(db, s, start_run=FakeRuns(db).start_run)
-    assert res.blocked_reason == "concurrency" and res.started == []
+    assert res.blocked_reason == "at_capacity" and res.started == []
     rows = await db.fetch("SELECT queue_reason FROM incidents WHERE id=ANY($1)", ids)
-    assert {r["queue_reason"] for r in rows} == {"concurrency"}
+    assert {r["queue_reason"] for r in rows} == {"at_capacity"}
 
 
 # ---------------------------------------------------------------- queue behaviour
@@ -291,15 +291,15 @@ async def test_failed_start_releases_reservation_and_abandons_after_max_attempts
     s = S(max_start_attempts=3, max_concurrent=2)
     bad = await ingest_alert(db, s, "p", al(1, service="svc-bad"), start_run=runs.start_run)
     row = await db.fetchrow("SELECT status, start_attempts, dispatched_at, queue_reason FROM incidents WHERE id=$1", bad.incident_id)
-    assert (row["status"], row["start_attempts"], row["queue_reason"]) == ("queued", 1, "dispatch_failed")
+    assert (row["status"], row["start_attempts"], row["queue_reason"]) == ("queued", 1, "start_failed")
     assert row["dispatched_at"] is None                                       # reservation released
     ok = await ingest_alert(db, s, "p", al(2), start_run=runs.start_run)      # not blocked by the failing one
-    assert ok.admission.decision == "queued" and ok.admission.reason == "waiting_turn"
+    assert ok.admission.decision == "queued" and ok.admission.reason == "queue_ahead"
     for _ in range(3):
         await drain_once(db, s, start_run=runs.start_run)
     bad_row = await db.fetchrow("SELECT status, start_attempts, queue_reason, summary, unfinished_reason FROM incidents WHERE id=$1", bad.incident_id)
     assert bad_row["status"] == "abandoned" and bad_row["start_attempts"] == 3
-    assert bad_row["queue_reason"] == "dispatch_failed" and "3 failed start attempts" in bad_row["summary"]
+    assert bad_row["queue_reason"] == "start_failed" and "3 failed start attempts" in bad_row["summary"]
     assert "\n" not in bad_row["summary"] and len(bad_row["summary"]) < 450      # one line, truncated
     assert (await db.fetchval("SELECT status FROM incidents WHERE id=$1", ok.incident_id)) == "dispatched"
     assert runs.attempts[bad.incident_id] == 3                                # never tried a 4th time
@@ -321,7 +321,7 @@ async def test_cancelled_start_gives_the_slot_back_without_counting_an_attempt(d
     with pytest.raises(asyncio.CancelledError):
         await task
     row = await db.fetchrow("SELECT status, start_attempts, queue_reason FROM incidents WHERE id=$1", a.incident_id)
-    assert (row["status"], row["start_attempts"], row["queue_reason"]) == ("queued", 0, "dispatch_failed")
+    assert (row["status"], row["start_attempts"], row["queue_reason"]) == ("queued", 0, "start_failed")
 
 
 # ---------------------------------------------------------------- the flood
@@ -375,7 +375,7 @@ async def test_t1_flood_200_alerts_30_duplicates_50_correlated(db):
     assert {r["status"] for r in rows} <= {"investigated", "abandoned"}
     abandoned = [r for r in rows if r["status"] == "abandoned"]
     assert [r["service"] for r in abandoned] == [bad_service]
-    assert abandoned[0]["queue_reason"] == "dispatch_failed" and abandoned[0]["summary"]
+    assert abandoned[0]["queue_reason"] == "start_failed" and abandoned[0]["summary"]
     assert runs.attempts[abandoned[0]["id"]] == s.max_start_attempts
     assert sum(1 for r in rows if r["status"] == "investigated") == 119
 

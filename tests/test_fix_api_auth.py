@@ -123,7 +123,7 @@ async def test_continue_goes_through_admission(db, fixtures_dir):
     async with _client(nw) as c:
         rs = [await c.post(f"/api/incidents/{i}/continue") for i in ids]
     assert [r.status_code for r in rs] == [200, 409, 409, 409]
-    assert "budget_concurrency" in rs[1].json()["detail"]
+    assert "budget_at_capacity" in rs[1].json()["detail"]
     assert await db.fetchval("SELECT count(*) FROM runs WHERE status='running'") == 1
     # A refused continuation keeps its slot and its incident state.
     row = await db.fetchrow("SELECT status, continuation_count, dispatched_at FROM incidents WHERE id=$1", ids[1])

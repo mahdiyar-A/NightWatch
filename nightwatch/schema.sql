@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS incidents (
     opened_at           timestamptz NOT NULL DEFAULT clock_timestamp(),
     last_alert_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
     alert_count         int         NOT NULL DEFAULT 1,
-    queue_reason        text,       -- rate_limited|concurrency|hourly_limit|waiting_turn|dispatch_failed
+    queue_reason        text,       -- window_budget|at_capacity|hour_budget|queue_ahead|start_failed
     queued_at           timestamptz,
     dispatched_at       timestamptz,
     start_attempts      int         NOT NULL DEFAULT 0,
@@ -215,3 +215,13 @@ UPDATE findings SET role = CASE role
         WHEN 'general'        THEN 'generalist'
     END
  WHERE role IN ('error_signal', 'recent_change', 'runtime_state', 'runbook_lookup', 'ticket_history', 'general');
+
+-- Queue reason codes: rewrite rows stored under the earlier codes (idempotent; no-op once migrated).
+UPDATE incidents SET queue_reason = CASE queue_reason
+        WHEN 'rate_limited'    THEN 'window_budget'
+        WHEN 'concurrency'     THEN 'at_capacity'
+        WHEN 'hourly_limit'    THEN 'hour_budget'
+        WHEN 'waiting_turn'    THEN 'queue_ahead'
+        WHEN 'dispatch_failed' THEN 'start_failed'
+    END
+ WHERE queue_reason IN ('rate_limited', 'concurrency', 'hourly_limit', 'waiting_turn', 'dispatch_failed');

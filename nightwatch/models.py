@@ -26,18 +26,18 @@ class RunStatus:
 
 
 # Queue reason codes (P1) and their human text for the CLI / console.
-REASON_RATE = "rate_limited"
-REASON_CONCURRENCY = "concurrency"
-REASON_HOURLY = "hourly_limit"
-REASON_WAITING = "waiting_turn"
-REASON_DISPATCH_FAILED = "dispatch_failed"
+REASON_WINDOW = "window_budget"
+REASON_CAPACITY = "at_capacity"
+REASON_HOUR = "hour_budget"
+REASON_AHEAD = "queue_ahead"
+REASON_START_FAILED = "start_failed"
 
 REASON_TEXT = {
-    REASON_RATE: "Waiting: investigation start rate limit reached for this org",
-    REASON_CONCURRENCY: "Waiting: org already running the maximum number of investigations",
-    REASON_HOURLY: "Waiting: hourly investigation budget used up",
-    REASON_WAITING: "Waiting: other incidents are ahead in the queue (most severe go first)",
-    REASON_DISPATCH_FAILED: "Waiting: the last attempt to start failed; retrying",
+    REASON_WINDOW: "Waiting: investigation start rate limit reached for this org",
+    REASON_CAPACITY: "Waiting: org already running the maximum number of investigations",
+    REASON_HOUR: "Waiting: hourly investigation budget used up",
+    REASON_AHEAD: "Waiting: other incidents are ahead in the queue (most severe go first)",
+    REASON_START_FAILED: "Waiting: the last attempt to start failed; retrying",
 }
 
 UNFINISHED_REASONS = ("time_limit", "stalled", "error", "interrupted")

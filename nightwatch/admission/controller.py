@@ -3,7 +3,7 @@
 Decision order (all inside one transaction under the per-org advisory lock):
   1. already queued            -> refresh its stored request, stay queued
   2. in flight / just dispatched -> nothing to do (double-start guard)
-  3. other incidents waiting   -> queue as `waiting_turn` (no queue jumping past the drain's ordering)
+  3. other incidents waiting   -> queue as `queue_ahead` (no queue jumping past the drain's ordering)
   4. a budget is exhausted     -> queue with that budget's reason
   5. otherwise                 -> RESERVE (status=dispatched, dispatched_at) and commit,
                                   and only THEN call start_run.
@@ -24,7 +24,7 @@ from .. import metrics
 from ..config import Settings
 from ..db import Database
 from ..journal import Journal
-from ..models import (REASON_DISPATCH_FAILED, REASON_TEXT, REASON_WAITING, IncidentStatus)
+from ..models import (REASON_AHEAD, REASON_START_FAILED, REASON_TEXT, IncidentStatus)
 from .budget import budget_block_reason, lock_org
 from .request import build_request
 
@@ -103,7 +103,7 @@ async def admit_or_queue(db: Database, settings: Settings, incident_id: int,
             # `new`, or a `dispatched` row older than the guard that never became a run.
             waiting = await conn.fetchval(
                 "SELECT EXISTS(SELECT 1 FROM incidents WHERE org=$1 AND status='queued' AND id<>$2)", org, incident_id)
-            block = REASON_WAITING if waiting else await budget_block_reason(conn, settings, org, incident_id)
+            block = REASON_AHEAD if waiting else await budget_block_reason(conn, settings, org, incident_id)
             if block:
                 await queue_incident(conn, incident_id, block, request)
                 result = AdmissionResult("queued", incident_id, IncidentStatus.QUEUED, block)
@@ -136,7 +136,7 @@ async def start_reserved(db: Database, settings: Settings, incident_id: int, req
 async def release_failed(db: Database, settings: Settings, incident_id: int, request: dict[str, Any],
                          reserved_at, org: str, *, error: BaseException | None) -> AdmissionResult:
     """Undo a reservation whose start failed: clear dispatched_at (it must not count against the
-    rate budgets), bump start_attempts, then re-queue as `dispatch_failed` or, at
+    rate budgets), bump start_attempts, then re-queue as `start_failed` or, at
     max_start_attempts, abandon WITH a reason. Only touches the row if it is still our reservation
     (a run that managed to register itself keeps its state)."""
     async with db.transaction() as conn:
@@ -153,16 +153,16 @@ async def release_failed(db: Database, settings: Settings, incident_id: int, req
             await conn.execute(
                 """UPDATE incidents SET status='abandoned', start_attempts=$2, dispatched_at=NULL,
                           queue_reason=$3, unfinished_reason='error', summary=$4 WHERE id=$1""",
-                incident_id, attempts, REASON_DISPATCH_FAILED, detail)
+                incident_id, attempts, REASON_START_FAILED, detail)
             result = AdmissionResult("abandoned", incident_id, IncidentStatus.ABANDONED,
-                                     REASON_DISPATCH_FAILED, detail=detail)
+                                     REASON_START_FAILED, detail=detail)
         else:
             await conn.execute(
                 """UPDATE incidents SET status='queued', start_attempts=$2, dispatched_at=NULL,
                           queue_reason=$3, queued_request=$4,
                           queued_at=coalesce(queued_at, clock_timestamp()) WHERE id=$1""",
-                incident_id, attempts, REASON_DISPATCH_FAILED, request)
-            result = AdmissionResult("queued", incident_id, IncidentStatus.QUEUED, REASON_DISPATCH_FAILED,
+                incident_id, attempts, REASON_START_FAILED, request)
+            result = AdmissionResult("queued", incident_id, IncidentStatus.QUEUED, REASON_START_FAILED,
                                      detail=_one_line(error) if error else None)
     metrics.inc("start_failures_total", outcome=result.decision)
     await Journal(db).append(None, "admission_start_failed", {

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from .. import metrics
 from ..config import Settings
 from ..db import Database
-from ..models import REASON_DISPATCH_FAILED, REASON_WAITING
+from ..models import REASON_AHEAD, REASON_START_FAILED
 from .budget import SEVERITY_RANK_SQL, budget_block_reason, lock_org
 from .controller import StartRun, reserve, start_reserved
 from .request import build_request
@@ -59,7 +59,7 @@ async def _rescue_orphans(db: Database, settings: Settings, org: str) -> None:
     async with db.transaction() as conn:
         await lock_org(conn, org)
         n = await conn.execute(
-            f"""UPDATE incidents SET status='queued', queue_reason='{REASON_WAITING}',
+            f"""UPDATE incidents SET status='queued', queue_reason='{REASON_AHEAD}',
                        queued_at=coalesce(queued_at, clock_timestamp())
                  WHERE org=$1 AND {_orphan(2)}""", org, float(settings.redispatch_guard_s))
         if not n.endswith(" 0"):
@@ -68,7 +68,7 @@ async def _rescue_orphans(db: Database, settings: Settings, org: str) -> None:
         r = await conn.execute(
             f"""UPDATE incidents SET start_attempts=start_attempts+1,
                        status=CASE WHEN start_attempts+1 >= $3 THEN 'abandoned' ELSE 'queued' END,
-                       queue_reason='{REASON_DISPATCH_FAILED}',
+                       queue_reason='{REASON_START_FAILED}',
                        unfinished_reason=CASE WHEN start_attempts+1 >= $3 THEN 'error' ELSE unfinished_reason END,
                        queued_at=coalesce(queued_at, clock_timestamp())
                  WHERE org=$1 AND {_stalled_reservation(2)}""",

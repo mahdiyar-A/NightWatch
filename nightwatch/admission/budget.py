@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncpg
 
 from ..config import Settings
-from ..models import (REASON_CONCURRENCY, REASON_HOURLY, REASON_RATE, SEVERITY_RANK)
+from ..models import (REASON_CAPACITY, REASON_HOUR, REASON_WINDOW, SEVERITY_RANK)
 
 # SQL twin of models.severity_rank (critical..info, unknown last). Generated, not retyped,
 # so the two orderings cannot drift apart.
@@ -55,9 +55,9 @@ async def budget_block_reason(conn: asyncpg.Connection, settings: Settings, org:
                               exclude_id: int | None = None) -> str | None:
     """None when one more run may start now, else the queue reason code that explains why not."""
     if await inflight_count(conn, settings, org, exclude_id) >= settings.max_concurrent:
-        return REASON_CONCURRENCY
+        return REASON_CAPACITY
     if await _started_since(conn, org, 3600, exclude_id) >= settings.max_per_hour:
-        return REASON_HOURLY
+        return REASON_HOUR
     if await _started_since(conn, org, settings.window_seconds, exclude_id) >= settings.max_per_window:
-        return REASON_RATE
+        return REASON_WINDOW
     return None

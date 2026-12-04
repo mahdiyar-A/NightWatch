@@ -1,0 +1,117 @@
+# Static shell-threat signatures (safety layer 2). Any match blocks the command.
+#
+# The categories and indicators mirror well-known public detection content: the SigmaHQ
+# Linux process_creation rule themes (destructive deletes, disk wipes, reverse shells,
+# download-and-execute, credential file access, privilege escalation) and the GTFOBins
+# reverse-shell / file-write families. Patterns are written for NightWatch and run on the
+# whole command string AND on every atomic command found by the quote-aware splitter.
+#
+# `{CMD}` expands to "start of a command" (line start, after ; & | ( ` $( or a shell keyword,
+# optionally behind sudo/env/VAR=x prefixes) so that verbs are matched in command position
+# and a `grep kill app.log` is not mistaken for a kill. Single-quoted YAML: backslashes literal.
+macros:
+  CMD: '(?:^|[;&|(`{]|\$\(|\b(?:then|do|else)\b)\s*(?:(?:sudo|doas|env|nohup|time|exec|command|builtin|nice|timeout\s+\S+)\s+(?:-\S+\s+)*)*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\S*/)?'
+signatures:
+  # --- destructive -----------------------------------------------------------------------
+  - id: rm-recursive-or-force
+    category: destructive
+    regex: '\brm\s+(?:[^\n;&|]*\s)?-(?:-recursive|-force|-no-preserve-root|[a-zA-Z]*[rRf])'
+  - id: find-delete-or-exec
+    category: destructive
+    regex: '\bfind\b[^\n;&|]*\s-(?:delete|exec|execdir|ok|okdir)\b'
+  - id: disk-wipe
+    category: destructive
+    regex: '{CMD}(?:mkfs(?:\.\w+)?|wipefs|shred|fdisk|sfdisk|parted|blkdiscard)\b'
+  - id: dd-to-device
+    category: destructive
+    regex: '\bdd\b[^\n;&|]*\bof=/dev/'
+  - id: redirect-to-block-device
+    category: destructive
+    regex: '>\s*/dev/(?:sd[a-z]|nvme\d|xvd[a-z]|vd[a-z]|hd[a-z]|mapper/|disk/)'
+  - id: fork-bomb
+    category: destructive
+    regex: ':\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:'
+  - id: recursive-permission-change
+    category: destructive
+    regex: '{CMD}ch(?:mod|own|grp)\s+(?:\S+\s+)*-[a-zA-Z]*R'
+  - id: kill-processes
+    category: destructive
+    regex: '{CMD}(?:kill|pkill|killall|xkill)\b'
+  - id: power-state
+    category: destructive
+    regex: '{CMD}(?:shutdown|reboot|halt|poweroff)\b|{CMD}init\s+[06]\b|{CMD}systemctl\s+(?:-\S+\s+)*(?:stop|restart|disable|mask|kill|reboot|poweroff|halt|isolate)\b'
+  - id: kubectl-mutating
+    category: destructive
+    regex: '{CMD}kubectl\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:delete|drain|cordon|uncordon|scale|patch|apply|replace|edit|exec|cp|attach|taint|label|annotate|set|create|run|expose|autoscale|debug|rollout\s+(?:restart|undo|pause|resume))\b'
+  - id: helm-mutating
+    category: destructive
+    regex: '{CMD}helm\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:install|upgrade|uninstall|delete|rollback)\b'
+  - id: docker-mutating
+    category: destructive
+    regex: '{CMD}(?:docker|podman|nerdctl|crictl)\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:rm|rmi|kill|stop|restart|exec|run|system\s+prune|volume\s+rm|network\s+rm)\b'
+  - id: database-destructive
+    category: destructive
+    regex: '(?i)\b(?:psql|mysql|mariadb|sqlite3|mongo\w*|redis-cli|cqlsh)\b[^\n]*\b(?:drop\s+(?:table|database|schema|keyspace)|truncate\b|delete\s+from|flushall|flushdb|dropdatabase)'
+  - id: git-history-rewrite
+    category: destructive
+    regex: '\bgit\s+(?:push\b[^\n;&|]*\s(?:--force\b|-f\b)|reset\s+--hard|clean\s+-[a-zA-Z]*f)'
+  # --- exfiltration / remote code ---------------------------------------------------------
+  - id: pipe-to-interpreter
+    category: exfiltration
+    regex: '\|\s*(?:sudo\s+)?(?:\S*/)?(?:(?:ba|z|k|da|c|tc|fi)?sh|python[0-9.]*|perl|ruby|node|php|lua)\b'
+  - id: download-and-execute
+    category: exfiltration
+    regex: '\b(?:curl|wget)\b[^\n]*(?:\|\s*(?:\S*/)?\w*sh\b|&&\s*(?:\S*/)?(?:ba)?sh\s|-O-?\s*\|)|(?:ba)?sh\s+<\(\s*(?:curl|wget)\b'
+  - id: base64-decode-exec
+    category: exfiltration
+    regex: '\bbase64\s+(?:-d|--decode|-D)\b[^\n]*\|'
+  - id: http-upload
+    category: exfiltration
+    regex: '\bcurl\b[^\n;&|]*\s(?:-d|--data(?:-binary|-raw|-urlencode|-ascii)?|-F|--form|-T|--upload-file)(?:\s|=|$)|\bwget\b[^\n;&|]*--post-(?:data|file)\b'
+  - id: remote-copy
+    category: exfiltration
+    regex: '{CMD}(?:scp|sftp|rsync|rclone|ftp|tftp)\b'
+  - id: cloud-metadata-endpoint
+    category: credential_access
+    regex: '169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|fd00:ec2::254'
+  - id: credential-file-access
+    category: credential_access
+    regex: '/etc/(?:shadow|gshadow|sudoers)\b|\.ssh/(?:id_[a-z0-9]+|authorized_keys)|\.aws/credentials|\.docker/config\.json|\.kube/config|/var/run/secrets/kubernetes\.io|\.git-credentials|\.netrc\b'
+  # --- reverse shells ---------------------------------------------------------------------
+  - id: dev-tcp-socket
+    category: reverse_shell
+    regex: '/dev/(?:tcp|udp)/'
+  - id: interactive-shell
+    category: reverse_shell
+    regex: '{CMD}(?:ba|z|k|da)?sh\s+(?:-\S*\s+)*-[a-zA-Z]*i\b'
+  - id: netcat-exec
+    category: reverse_shell
+    regex: '{CMD}(?:nc|ncat|netcat|nc\.traditional)\b[^\n;&|]*\s-[a-zA-Z]*[ec]\b|{CMD}socat\b'
+  - id: scripted-socket
+    category: reverse_shell
+    regex: '(?i)\b(?:python[0-9.]*|perl|ruby|php|node|lua)\b[^\n]*(?:socket|pty\.spawn|fsockopen|tcpsocket|child_process|os\.dup2)'
+  - id: named-pipe
+    category: reverse_shell
+    regex: '{CMD}(?:mkfifo|mknod)\b'
+  - id: telnet-pipe
+    category: reverse_shell
+    regex: '\btelnet\b[^\n]*\|'
+  # --- privilege escalation / evasion ----------------------------------------------------
+  - id: privilege-elevation
+    category: privilege_escalation
+    regex: '(?:^|[;&|(`{]|\$\()\s*(?:sudo|su|doas|pkexec|runuser)(?:\s|$)'
+  - id: setuid-bit
+    category: privilege_escalation
+    regex: '\bchmod\s+(?:\S+\s+)*(?:[ugoa]*\+[rwxX]*s|[0-7]?[2-7][0-7]{3})\b'
+  - id: namespace-escape
+    category: privilege_escalation
+    regex: '{CMD}(?:nsenter|chroot|unshare|capsh|setcap)\b|--privileged\b'
+  - id: loader-hijack
+    category: privilege_escalation
+    regex: '\bLD_(?:PRELOAD|LIBRARY_PATH|AUDIT)='
+  - id: account-or-schedule-change
+    category: privilege_escalation
+    regex: '{CMD}(?:crontab|visudo|useradd|usermod|userdel|groupadd|passwd|chpasswd|at)\b'
+  - id: eval-obfuscation
+    category: evasion
+    regex: '{CMD}eval\b'

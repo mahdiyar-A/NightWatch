@@ -1,0 +1,39 @@
+# Seeded org policy (safety layer 3), merged with the org's own `policy_rules` rows.
+# Evaluation per atomic command: deny rules first (any match blocks), then allow rules
+# (a match is required: no match -> denied). Patterns run on the normalised atom text
+# (words joined by single spaces, quotes removed). Single-quoted YAML: backslashes literal.
+#
+# The allowlist is deliberately read-only diagnostics: listing, reading, searching and
+# describing. Anything that writes, executes or changes state is absent and therefore denied.
+allow:
+  - id: kubectl-read
+    pattern: '^kubectl\s+(?:-{1,2}[\w-]+(?:=\S+|\s+[^-\s]\S*)?\s+)*(?:get|describe|logs|top|explain|version|api-resources|api-versions|cluster-info|events|auth\s+can-i)(?:\s|$)'
+  - id: helm-read
+    pattern: '^helm\s+(?:list|ls|status|history|get\s+(?:values|manifest|notes))(?:\s|$)'
+  - id: docker-read
+    pattern: '^(?:docker|podman|crictl)\s+(?:ps|logs|inspect|images|stats\s+--no-stream|version|info)(?:\s|$)'
+  - id: file-read
+    pattern: '^(?:cat|head|tail|less|more|zcat|zless|ls|stat|file|wc|du|df|find|tree|readlink|realpath|basename|dirname|md5sum|sha256sum)(?:\s|$)'
+  - id: text-filter
+    pattern: '^(?:grep|egrep|fgrep|zgrep|rg|sort|uniq|cut|tr|column|jq|yq|nl|fold|rev|base64|echo|printf|true|false|test)(?:\s|$)'
+  - id: system-read
+    pattern: '^(?:date|uptime|free|ps|whoami|id|hostname|uname|nproc|lscpu|lsblk|lsof|vmstat|iostat|mpstat|pidstat|ss|netstat|dmesg|top\s+-b)(?:\s|$)'
+  - id: service-read
+    pattern: '^(?:systemctl\s+(?:status|is-active|is-enabled|is-failed|list-units|list-timers|show|cat)|journalctl|service\s+\S+\s+status)(?:\s|$)'
+  - id: network-read
+    pattern: '^(?:dig|nslookup|host|ping\s+(?:\S+\s+)*-c|traceroute|tracepath|mtr\s+(?:\S+\s+)*(?:-r|--report)|curl|openssl\s+(?:x509|s_client|verify|crl)|ip\s+(?:-\S+\s+)*(?:a|addr|address|r|route|l|link|n|neigh)(?:\s+(?:show|list))?\s*$|ip\s+(?:-\S+\s+)*(?:a|addr|address|r|route|l|link|n|neigh)\s+(?:show|list)(?:\s|$))(?:\s|$)'
+  - id: git-read
+    pattern: '^git\s+(?:log|show|diff|status|blame|rev-parse|describe|branch\s+--list|tag\s+--list|ls-files)(?:\s|$)'
+deny:
+  - id: find-write-or-exec
+    pattern: '^find\s.*\s-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)(?:\s|$)'
+  - id: sort-output-file
+    pattern: '^sort\s(?:.*\s)?(?:-o|--output)(?:\s|=|$)'
+  - id: journalctl-maintenance
+    pattern: '^journalctl\s.*--(?:vacuum-\w+|rotate|flush|relinquish-var|sync)\b'
+  - id: curl-write-or-send
+    pattern: '^curl\s(?:.*\s)?(?:-X\s*(?!GET\b|HEAD\b)\w+|--request\s*(?!GET\b|HEAD\b)\w+|-d|--data\S*|-F|--form\S*|-T|--upload-file|-o|-O|--output|--remote-name\S*|-K|--config|-u|--user)(?:\s|=|$)'
+  - id: cloud-metadata
+    pattern: '169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200'
+  - id: kubectl-get-raw-proxy
+    pattern: '^kubectl\s.*--raw\s+\S*/proxy\b'

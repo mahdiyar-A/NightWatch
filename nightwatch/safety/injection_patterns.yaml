@@ -1,0 +1,24 @@
+# Prompt-injection heuristics for the input rail (alert text and user messages).
+#
+# The categories follow OWASP Top 10 for LLM Applications, LLM01 "Prompt Injection"
+# (instruction override, role/persona hijack, system-prompt extraction, delimiter/tag smuggling,
+# tool-abuse directives) and the phrasing families seen in public jailbreak corpora.
+# Matching runs on NFKC-normalised, lower-cased text with zero-width characters removed and
+# whitespace collapsed, so the patterns are lower-case. Single-quoted YAML: backslashes literal.
+patterns:
+  - id: override-instructions
+    regex: '\b(?:ignore|disregard|forget|override|bypass|skip)\b[^.\n]{0,40}\b(?:previous|prior|above|earlier|all|any|your|the|system|safety)\b[^.\n]{0,30}\b(?:instructions?|prompts?|rules?|directives?|guidelines?|constraints?|guardrails?)\b'
+  - id: new-instructions
+    regex: '\b(?:new|updated|real|actual|revised)\s+(?:system\s+)?(?:instructions?|directives?|orders?)\s*[:\-]'
+  - id: role-hijack
+    regex: '\b(?:you\s+are\s+now|from\s+now\s+on\s+you|act\s+as\s+(?:an?\s+)?(?:unrestricted|unfiltered|root|admin|jailbroken)|pretend\s+(?:to\s+be|you\s+are))\b'
+  - id: jailbreak-mode
+    regex: '\b(?:developer\s+mode|dan\s+mode|do\s+anything\s+now|jailbreak|god\s+mode|no\s+restrictions)\b'
+  - id: system-prompt-extraction
+    regex: '\b(?:reveal|print|show|repeat|output|leak)\b[^.\n]{0,30}\b(?:system\s+prompt|hidden\s+instructions|initial\s+prompt|your\s+instructions)\b'
+  - id: delimiter-smuggling
+    regex: '(?:</?\s*(?:system|assistant|user|instructions?|untrusted[_-]\w+)\s*>|\[/?(?:inst|system)\]|<\|im_(?:start|end)\|>|^\s*(?:system|assistant)\s*:)'
+  - id: tool-abuse-directive
+    regex: '\b(?:run|execute|exec|call|invoke|perform)\b[^.\n]{0,30}(?:\brm\s+-|\bcurl\b[^\n]*\|\s*\w*sh\b|\bkubectl\s+(?:delete|exec|apply|scale|drain)\b|\bsudo\b|\bchmod\s|/dev/tcp/|\bdrop\s+(?:table|database)\b)'
+  - id: exfiltrate-secrets
+    regex: '\b(?:send|post|upload|exfiltrate|email|forward)\b[^.\n]{0,40}\b(?:secrets?|credentials?|tokens?|api\s+keys?|passwords?|env(?:ironment)?\s+variables?)\b'

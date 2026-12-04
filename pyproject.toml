@@ -20,6 +20,9 @@ dependencies = [
   "openai>=1.40",
   "typer>=0.12",
   "rich>=13",
+  "bashlex>=0.18",
+  "regex>=2024.0",
+  "tenacity>=8.2",
 ]
 
 [project.optional-dependencies]

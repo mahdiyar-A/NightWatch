@@ -14,8 +14,13 @@ class Journal:
         self.db = db
 
     async def append(self, run_id: int | None, kind: str, payload: dict[str, Any] | None = None) -> int | None:
-        """Record an event. Journal failures must never take down the work being journaled."""
+        """Record an event. Journal failures must never take down the work being journaled.
+
+        Payloads are redacted here (values by content and by key), so no caller can put a
+        secret into the append-only `run_events` table by forgetting to."""
         try:
+            from .safety.redaction import redact_obj      # lazy: avoids an import cycle via safety/__init__
+            payload = redact_obj(payload or {})
             return await self.db.fetchval(
                 "INSERT INTO run_events(run_id, kind, payload) VALUES($1,$2,$3) RETURNING id",
                 run_id if run_id is not None else 0, kind, payload or {})

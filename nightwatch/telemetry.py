@@ -42,6 +42,7 @@ def configure(span_exporter: Any = None, *, simple: bool = False) -> None:
         if os.getenv("NIGHTWATCH_OTEL_CONSOLE") == "1":
             exporters.append((ConsoleSpanExporter(), True))
         for exp, is_simple in exporters:
+            exp = ScrubbingExporter(exp)
             _provider.add_span_processor(SimpleSpanProcessor(exp) if is_simple else BatchSpanProcessor(exp))
     except Exception:  # noqa: BLE001 - observability must never break the system it observes
         log.exception("telemetry configuration failed; continuing without tracing")
@@ -53,7 +54,8 @@ def traced(name: str, attrs: Callable[..., dict[str, Any]] | None = None,
     def deco(fn):
         @functools.wraps(fn)
         async def wrapper(*a, **kw):
-            with tracer().start_as_current_span(name) as span:
+            # record_exception=False: the SDK would otherwise attach the raw message and stack trace
+            with tracer().start_as_current_span(name, record_exception=False, set_status_on_exception=False) as span:
                 try:
                     if attrs:
                         _set(span, attrs(*a, **kw))
@@ -63,7 +65,7 @@ def traced(name: str, attrs: Callable[..., dict[str, Any]] | None = None,
                     out = await fn(*a, **kw)
                 except BaseException as e:
                     span.set_status(Status(StatusCode.ERROR, type(e).__name__))
-                    span.record_exception(e)
+                    _record_exception(span, e)
                     raise
                 try:
                     if result_attrs:
@@ -73,6 +75,80 @@ def traced(name: str, attrs: Callable[..., dict[str, Any]] | None = None,
                 return out
         return wrapper
     return deco
+
+
+EXCEPTION_MESSAGE_CHARS = 200
+
+
+def _safe_message(text: Any) -> str:
+    try:
+        from .safety.redaction import redact      # lazy: keeps telemetry importable on its own
+        return redact(str(text))[:EXCEPTION_MESSAGE_CHARS]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+class ScrubbingExporter:
+    """Wraps every configured exporter. Spans opened outside `traced` (a bare
+    `start_as_current_span`) still let the SDK record exceptions with the raw message, the stack
+    trace and a `Type: message` status description; this rewrites those before anything leaves
+    the process: exception events keep the type and a redacted, capped message, the status
+    description is redacted and capped."""
+
+    def __init__(self, inner: Any):
+        self.inner = inner
+
+    def export(self, spans):
+        try:
+            spans = [self._scrub(s) for s in spans]
+        except Exception:  # noqa: BLE001 - drop rather than export unscrubbed
+            log.warning("span scrubbing failed; dropping %d spans", len(spans))
+            from opentelemetry.sdk.trace.export import SpanExportResult
+            return SpanExportResult.FAILURE
+        return self.inner.export(spans)
+
+    def shutdown(self):
+        return self.inner.shutdown()
+
+    def force_flush(self, timeout_millis: int = 30000):
+        fn = getattr(self.inner, "force_flush", None)
+        return fn(timeout_millis) if fn else True
+
+    @staticmethod
+    def _scrub(span):
+        from opentelemetry.sdk.trace import Event, ReadableSpan
+        events, changed = [], False
+        for ev in span.events:
+            if ev.name == "exception":
+                attrs = dict(ev.attributes or {})
+                clean = {"exception.type": str(attrs.get("exception.type", ""))[:100],
+                         "exception.message": _safe_message(attrs.get("exception.message", "")),
+                         "exception.escaped": bool(attrs.get("exception.escaped", False))}
+                events.append(Event("exception", clean, ev.timestamp))
+                changed = True
+            else:
+                events.append(ev)
+        status = span.status
+        if status is not None and status.description:
+            status = Status(status.status_code, _safe_message(status.description))
+            changed = True
+        if not changed:
+            return span
+        return ReadableSpan(name=span.name, context=span.context, parent=span.parent, resource=span.resource,
+                            attributes=span.attributes, events=events, links=span.links, kind=span.kind,
+                            status=status, start_time=span.start_time, end_time=span.end_time,
+                            instrumentation_scope=span.instrumentation_scope)
+
+
+def _record_exception(span: trace.Span, e: BaseException) -> None:
+    """Exception event with the type and a redacted, capped message; never the raw message or the
+    stack trace (`span.record_exception` exports both, and DB/provider errors echo values)."""
+    message = _safe_message(e)
+    try:
+        span.add_event("exception", {"exception.type": type(e).__name__, "exception.message": message,
+                                     "exception.escaped": True})
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _set(span: trace.Span, d: dict[str, Any]) -> None:

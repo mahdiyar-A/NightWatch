@@ -3,6 +3,8 @@
 Secrets are found by the rules in `secret_rules.yaml` (largely the Gitleaks default ruleset,
 see that file), an entropy gate on generic `key=value` matches, and a structural rule for
 Kubernetes Secret `data:`/`stringData:` blocks. Each secret becomes `[REDACTED:<rule>]`.
+Encoded views (JSON-unescaped, URL-decoded, base64-decoded) are scanned with the same rules
+and mapped back; `redact_obj` also redacts values by their key name (see there).
 
 Properties:
 * idempotent: `redact(redact(x)) == redact(x)` (placeholders are never matched again);
@@ -19,6 +21,9 @@ stored transcripts (`redact` / `redact_obj` are the public entry points).
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import json
 import logging
 import math
 import re
@@ -27,6 +32,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, quote_plus, unquote_plus
 
 import yaml
 
@@ -165,6 +171,100 @@ def find_secrets(text: str) -> list[tuple[int, int, str]]:
     return merged
 
 
+# --- encoded views ---------------------------------------------------------------------------
+# A secret can sit behind an encoding the rules do not read through: a JSON log line embedded in
+# a JSON string (`\"password\": \"x\"`), a URL-encoded query (`password%3Dx`) or a base64 blob.
+# Each view is scanned with the same rules; a secret found there is mapped back to the original
+# text by searching for its encoded forms (or, for base64, by redacting the whole blob).
+_URL_ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+_B64_TOKEN = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{24,4096}={0,2}(?![A-Za-z0-9+/=_-])")
+_MAX_B64_TOKENS = 200
+_MAX_UNESCAPE_ROUNDS = 3
+B64_RULE = "base64-wrapped-secret"
+
+
+def _json_unescape(text: str) -> str:
+    out = text
+    for _ in range(_MAX_UNESCAPE_ROUNDS):
+        nxt = out.replace('\\\\', '\x00').replace('\\"', '"').replace('\\/', '/').replace('\x00', '\\')
+        if nxt == out:
+            break
+        out = nxt
+    return out
+
+
+def _encoded_forms(value: str) -> set[str]:
+    forms = {value, json.dumps(value)[1:-1], quote(value, safe=""), quote_plus(value), quote(value, safe="/:@")}
+    esc = value
+    for _ in range(_MAX_UNESCAPE_ROUNDS):
+        esc = json.dumps(esc)[1:-1]
+        forms.add(esc)
+    return {f for f in forms if len(f) >= 6}
+
+
+def _view_spans(text: str) -> list[tuple[int, int, str]]:
+    views: list[str] = []
+    if "\\" in text:
+        views.append(_json_unescape(text))
+    if _URL_ESCAPE.search(text):
+        views.append(unquote_plus(text))
+        if "\\" in text:
+            views.append(unquote_plus(_json_unescape(text)))
+    spans: list[tuple[int, int, str]] = []
+    for view in views:
+        for s, e, rid in find_secrets(view):
+            for form in _encoded_forms(view[s:e]):
+                for m in re.finditer(re.escape(form), text, re.IGNORECASE if "%" in form else 0):
+                    spans.append((m.start(), m.end(), rid))
+    for n, m in enumerate(_B64_TOKEN.finditer(text)):
+        if n >= _MAX_B64_TOKENS:
+            break
+        decoded = _b64_text(m.group(0))
+        if decoded and (find_secrets(decoded) or _view_spans_light(decoded)):
+            spans.append((m.start(), m.end(), B64_RULE))
+    return spans
+
+
+def _view_spans_light(decoded: str) -> bool:
+    return "\\" in decoded and bool(find_secrets(_json_unescape(decoded)))
+
+
+def _b64_text(token: str) -> str | None:
+    raw = token.rstrip("=")
+    if len(raw) % 4 == 1:
+        return None
+    padded = raw + "=" * (-len(raw) % 4)
+    try:
+        data = (base64.urlsafe_b64decode(padded) if ("-" in raw or "_" in raw) else base64.b64decode(padded, validate=True))
+        text = data.decode("utf-8")
+    except (ValueError, UnicodeDecodeError, binascii.Error):
+        return None
+    printable = sum(1 for c in text if c.isprintable() or c in "\r\n\t")
+    return text if text and printable / len(text) > 0.95 else None
+
+
+def _all_secrets(text: str) -> list[tuple[int, int, str]]:
+    spans = find_secrets(text)
+    try:
+        extra = _view_spans(text)
+    except Exception:
+        metrics.inc("redaction_rule_errors", rule="encoded-views")
+        log.warning("redaction of encoded views failed")
+        extra = []
+    if not extra:
+        return spans
+    merged: list[tuple[int, int, str]] = []
+    for s, e, rid in sorted(spans + extra):
+        if PLACEHOLDER_PREFIX in text[s:e]:
+            continue
+        if merged and s < merged[-1][1]:
+            ps, pe, prid = merged[-1]
+            merged[-1] = (ps, max(pe, e), prid)
+        else:
+            merged.append((s, e, rid))
+    return merged
+
+
 def _redact(text: str, max_chars: int | None) -> str:
     cut = len(text)
     scan = text
@@ -173,7 +273,7 @@ def _redact(text: str, max_chars: int | None) -> str:
         scan = text[:max_chars + OVERLAP_CHARS]   # overlap: catch a secret straddling the cut
     out: list[str] = []
     last = 0
-    for s, e, rid in find_secrets(scan):
+    for s, e, rid in _all_secrets(scan):
         if s >= cut:
             break
         out.append(text[last:s])
@@ -205,11 +305,73 @@ def redact(text: Any, max_chars: int | None = None) -> str:
 
 
 def redact_obj(obj: Any) -> Any:
-    """Redact every string inside a JSON-like structure (dict keys are kept as-is)."""
+    """Redact every string inside a JSON-like structure (dict keys are kept as-is).
+
+    Values are also judged by their KEY, which a per-string scan never sees: a string under a
+    credential-named key (`password`, `api_token`, `DB_PASS`, `Authorization`, ...) and the
+    `value` of a `{"name": <credential-named>, "value": ...}` pair (Kubernetes env, Helm values)
+    become `[REDACTED:sensitive-key]` whatever they look like. Never raises (fails open)."""
+    try:
+        return _redact_obj(obj, 0)
+    except Exception:
+        metrics.inc("redaction_failures")
+        log.error("structural redaction failed; falling back to per-string redaction (fail-open)")
+        return _redact_strings(obj)
+
+
+KEY_RULE = "sensitive-key"
+_MAX_DEPTH = 64
+# Credential-ish key names. `pass` matches DB_PASS / SMTP_PASS; the exclusions keep references,
+# counters and metadata (`secret_name`, `max_tokens`, `token_count`, `key_id`) readable.
+_SENSITIVE_KEY = re.compile(
+    r"(?i)(?:(?<![a-z])pass(?:wd|word|phrase)?(?![a-z])|passwd|password|passphrase|pwd|secret|token|"
+    r"api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|credentials?|creds|authorization|"
+    r"(?<![a-z])auth(?![a-z])|cookie|session[_-]?id|(?<![a-z])dsn(?![a-z])|conn(?:ection)?[_-]?str(?:ing)?|"
+    r"database[_-]?url|db[_-]?url|signing[_-]?key|encryption[_-]?key|webhook[_-]?url|cert(?:ificate)?[_-]?key)")
+_NOT_SENSITIVE_KEY = re.compile(
+    r"(?i)(?:^|[_.-])(?:name|names|ref|refs|id|ids|type|types|kind|count|counts|ttl|ttl_s|limit|max|min|len|"
+    r"length|path|file|header|field|version|policy|rule|rule_id|hash|expires?|expiry|expires_at|ttl|scope|"
+    r"scopes|status|mode|source|provider|tokens|usage|enabled|required|hint)$|^(?:max|min|num|n)[_-]")
+
+
+def _sensitive_key(key: Any) -> bool:
+    return isinstance(key, str) and bool(_SENSITIVE_KEY.search(key)) and not _NOT_SENSITIVE_KEY.search(key)
+
+
+def _mask(value: Any) -> Any:
+    if isinstance(value, str) and value and not value.startswith(PLACEHOLDER_PREFIX):
+        metrics.inc("redactions", rule=KEY_RULE)
+        return f"{PLACEHOLDER_PREFIX}{KEY_RULE}]"
+    return value
+
+
+def _redact_obj(obj: Any, depth: int) -> Any:
+    if isinstance(obj, str):
+        return redact(obj)
+    if depth > _MAX_DEPTH:
+        return _redact_strings(obj)
+    if isinstance(obj, dict):
+        name = obj.get("name", obj.get("Name", obj.get("key")))
+        named_secret = isinstance(name, str) and _sensitive_key(name)
+        out = {}
+        for k, v in obj.items():
+            if _sensitive_key(k) and isinstance(v, str):
+                out[k] = _mask(v)
+            elif named_secret and k in ("value", "Value") and isinstance(v, str):
+                out[k] = _mask(v)
+            else:
+                out[k] = _redact_obj(v, depth + 1)
+        return out
+    if isinstance(obj, (list, tuple)):
+        return [_redact_obj(v, depth + 1) for v in obj]
+    return obj
+
+
+def _redact_strings(obj: Any) -> Any:
     if isinstance(obj, str):
         return redact(obj)
     if isinstance(obj, dict):
-        return {k: redact_obj(v) for k, v in obj.items()}
+        return {k: _redact_strings(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
-        return [redact_obj(v) for v in obj]
+        return [_redact_strings(v) for v in obj]
     return obj

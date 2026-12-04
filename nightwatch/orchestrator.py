@@ -31,6 +31,9 @@ from .safety import check_input, redact_obj, wrap_untrusted
 
 log = logging.getLogger(__name__)
 
+EFFECT_KINDS = ('slack', 'ticket_comment')
+BACKFILL_MAX_FAILURES = 5     # an incident whose effect creation keeps raising is parked (logged), not retried forever
+
 
 class NightWatch:
     def __init__(self, db, settings: Settings, llm_factory=build_llm):
@@ -44,6 +47,10 @@ class NightWatch:
             from .effects.clients import SlackWebClient
             slack_api = SlackWebClient(os.environ['SLACK_BOT_TOKEN'])
         self.effects = EffectExecutor(db, [SlackEffects(slack_api), TicketCommentEffects(self.tickets)], journal=self.journal)
+        # Which outward effects a completed investigation intends. Stored with the report (same transaction), so
+        # the backfill re-creates exactly the missing intended kinds and nothing for a process that disabled them.
+        self.effect_kinds: tuple[str, ...] = EFFECT_KINDS
+        self._backfill_failures: dict[int, int] = {}
         self.tasks = set()
         self._llm, self._llm_lock = None, asyncio.Lock()
         self.loops = []
@@ -69,12 +76,13 @@ class NightWatch:
 
     async def _effect_loop(self):
         while not self.stop_event.is_set():
-            try:
-                await self._backfill_effects()
-                await self.effects.recover_in_flight()
-                await self.effects.run_pending()
-            except Exception:
-                log.exception('effect recovery failed')
+            # Each phase fails on its own: a broken backfill must not stop crash recovery, reconciliation or dispatch.
+            for name, phase in (('backfill', self._backfill_effects), ('recover', self.effects.recover_in_flight),
+                                ('dispatch', self.effects.run_pending)):
+                try:
+                    await phase()
+                except Exception:
+                    log.exception('effect %s phase failed', name)
             try:
                 await asyncio.wait_for(self.stop_event.wait(), self.settings.drain_interval_s)
             except TimeoutError:
@@ -104,6 +112,7 @@ class NightWatch:
             raise ValueError('invalid scenario')
         snapshot = asdict(self.settings)
         snapshot.pop('llm_api_key', None)
+        snapshot.pop('database_url', None)     # a DSN can carry a short password the generic redaction rule misses
         async with self.db.transaction() as conn:
             run_id = await conn.fetchval("INSERT INTO runs(incident_id,org,worker_id,deadline_at,config_snapshot,kind) VALUES($1,$2,$3,clock_timestamp()+make_interval(secs => $4::float8),$5,$6) RETURNING id", incident_id, request.get('org', self.settings.org), f'{socket.gethostname()}:{os.getpid()}', float(self.settings.run_timeout_s), redact_obj(snapshot), 'continuation' if request.get('_prior') is not None else 'investigation')
             # Only the holder of the reservation may start: if the drain already reclaimed it (a very late starter),
@@ -126,7 +135,11 @@ class NightWatch:
         try:
             text = request.get('brief', '')
             payloads = await self.db.fetch('SELECT payload FROM alerts WHERE incident_id=$1', incident_id)
-            rail = check_input(text + '\n' + json.dumps([r['payload'] for r in payloads], default=str))
+            # ensure_ascii=False: escaped non-ASCII (ｉ...) would hide fullwidth text from the rail's normalisation.
+            # A continuation brief is fixed text plus the earlier report fenced as data; scanning that report would make
+            # every continuation of a report that merely quotes suspicious text fail, so only the alerts are scanned.
+            scanned = '' if request.get('_prior') is not None else text
+            rail = check_input(scanned + '\n' + json.dumps([r['payload'] for r in payloads], default=str, ensure_ascii=False))
             if not rail.allowed:
                 await self.journal.append(run_id, 'input.blocked', {'rule_id': rail.rule_id})
                 await mark_run_failed(self.db, run_id, 'error', rail.rule_id)
@@ -153,16 +166,16 @@ class NightWatch:
                 data['markdown'] = request['_previous'] + '\n\n## Continuation\n\n' + data['markdown']
             data = redact_obj(data)
             reason = report.unfinished_reason
+            # The intended effect kinds commit atomically with the report (outbox intent): a crash after this commit
+            # leaves a durable record of what is still owed, which _backfill_effects settles per kind.
+            intent = [] if reason else list(self.effect_kinds)
             async with self.db.transaction() as conn:
                 row = await conn.fetchrow("UPDATE runs SET status=$2, ended_at=clock_timestamp(), stop_reason=$3 WHERE id=$1 AND status='running' RETURNING id", run_id, 'failed' if reason else 'completed', reason)
                 if not row:
                     return
-                await conn.execute('UPDATE incidents SET status=$2, unfinished_reason=$3, report=$4, summary=$5 WHERE id=$1', incident_id, 'unfinished' if reason else 'investigated', reason, data, data['summary'])
-            if not reason:
-                try:
-                    await self._create_effects(run_id, incident_id, data['summary'])
-                except Exception:
-                    log.exception('effect dispatch failed for incident %s', incident_id)
+                await conn.execute('UPDATE incidents SET status=$2, unfinished_reason=$3, report=$4, summary=$5, effect_kinds=$6, report_run_id=$7 WHERE id=$1', incident_id, 'unfinished' if reason else 'investigated', reason, data, data['summary'], intent, run_id)
+            if intent:
+                await self._create_effects(run_id, incident_id, data['summary'], intent)
         except InvestigationStopped:
             pass
         except asyncio.CancelledError:
@@ -173,26 +186,54 @@ class NightWatch:
             await mark_run_failed(self.db, run_id, 'error', str(redact_obj(str(exc)))[:500])
 
     async def _backfill_effects(self):
-        """Outbox-style safety net: the report commits before its effects are created, so a crash in between would
-        leave an investigated incident that never notified anyone. Any such incident gets its effects here
-        (creation is idempotent per delivery id, so concurrent or repeated passes cannot duplicate)."""
+        """Outbox settlement: the intended effect kinds commit with the report, the effect rows right after. A crash
+        in between (before the first row, or between two of them) leaves intended kinds without a row; each missing
+        kind is created here for the run that produced the report. Kinds that were never intended (an MCP-only
+        investigation, a pre-intent row with NULL effect_kinds) are never created: fail closed on outward actions.
+        Creation is idempotent per delivery id, so concurrent or repeated passes cannot duplicate."""
+        parked = [i for i, n in self._backfill_failures.items() if n >= BACKFILL_MAX_FAILURES]
         rows = await self.db.fetch(
-            "SELECT i.id, i.summary, (SELECT max(id) FROM runs WHERE incident_id=i.id) AS run_id FROM incidents i "
-            "WHERE i.status='investigated' AND i.report IS NOT NULL AND NOT EXISTS "
-            "(SELECT 1 FROM effects e WHERE e.incident_id=i.id) ORDER BY i.id LIMIT 20")
+            "SELECT * FROM (SELECT i.id, i.summary, i.report_run_id AS run_id, "
+            "  ARRAY(SELECT k FROM unnest(i.effect_kinds) AS k WHERE NOT EXISTS ("
+            "    SELECT 1 FROM effects e WHERE e.incident_id=i.id AND e.run_id=i.report_run_id AND e.kind=k "
+            "    AND coalesce(e.target->>'purpose', '') <> 'demo')) AS missing "
+            " FROM incidents i WHERE i.status='investigated' AND i.report_run_id IS NOT NULL "
+            " AND cardinality(i.effect_kinds) > 0 AND NOT (i.id = ANY($1::bigint[]))) q "
+            "WHERE cardinality(q.missing) > 0 ORDER BY q.id LIMIT 20", parked)
         for r in rows:
-            if r['run_id'] is not None:
-                await self._create_effects(r['run_id'], r['id'], r['summary'] or '')
+            try:
+                await self._create_effects(r['run_id'], r['id'], r['summary'] or '', list(r['missing']), raise_errors=True)
+                self._backfill_failures.pop(r['id'], None)
+            except Exception:
+                n = self._backfill_failures[r['id']] = self._backfill_failures.get(r['id'], 0) + 1
+                log.exception('effect backfill failed for incident %s (%d/%d)', r['id'], n, BACKFILL_MAX_FAILURES)
 
-    async def _create_effects(self, run_id, incident_id, summary):
+    async def _create_effects(self, run_id, incident_id, summary, kinds=EFFECT_KINDS, *, raise_errors=False):
+        """Create (and, when policy allows, dispatch) one effect per intended kind. Each kind is independent: a failure
+        on one is logged and the others still go out; the backfill settles whatever is left missing."""
         from .slack_app import report_payload
-        rp = await report_payload(self, incident_id)       # report text plus Continue / Wrong root cause / Acknowledge buttons
-        for kind, payload in [('slack', {'channel': rp['channel'], 'text': rp['text'], 'blocks': rp['blocks']}), ('ticket_comment', {'repo': 'nightwatch', 'issue': str(incident_id), 'body': summary})]:
-            effect = await self.effects.create_effect(run_id, kind, {'incident_id': incident_id}, redact_obj(payload), incident_id=incident_id, stable_target=str(incident_id))
-            # Outward actions need an explicit grant: automatic only in demo mode or when the operator opts in.
-            if self.settings.scripted or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1':
-                await self.effects.authorize(effect.delivery_id, 'auto-authorize policy')
-                await self.effects.dispatch_effect(effect.delivery_id)
+        from .effects.neutralize import ticket_markdown
+        failed = None
+        for kind in kinds:
+            try:
+                if kind == 'slack':
+                    rp = await report_payload(self, incident_id)   # report text plus Continue / Wrong root cause / Acknowledge buttons
+                    payload = {'channel': rp['channel'], 'text': rp['text'], 'blocks': rp['blocks']}
+                elif kind == 'ticket_comment':
+                    payload = {'repo': 'nightwatch', 'issue': str(incident_id), 'body': ticket_markdown(summary)}
+                else:
+                    log.warning('unknown effect kind %r for incident %s skipped', kind, incident_id)
+                    continue
+                effect = await self.effects.create_effect(run_id, kind, {'incident_id': incident_id}, redact_obj(payload), incident_id=incident_id, stable_target=str(incident_id))
+                # Outward actions need an explicit grant: automatic only in demo mode or when the operator opts in.
+                if self.settings.scripted or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1':
+                    await self.effects.authorize(effect.delivery_id, 'auto-authorize policy')
+                    await self.effects.dispatch_effect(effect.delivery_id)
+            except Exception as exc:
+                failed = exc
+                log.exception('effect %s failed for incident %s', kind, incident_id)
+        if failed is not None and raise_errors:
+            raise failed
 
     async def continue_incident(self, incident_id):
         async def start(req):
@@ -201,7 +242,8 @@ class NightWatch:
             from .liveness import load_partial_report
             request.update(brief=req.prompt, _prior=req.prior_calls, _previous=await load_partial_report(self.db, incident_id))
             await self.start_run(incident_id, request)
-        return await request_continuation(self.db, incident_id, self.settings, start)
+        # Through admission: a continuation is a new paid run and must respect max_concurrent and the rate budgets.
+        return await request_continuation(self.db, incident_id, self.settings, start, enforce_budget=True)
 
     async def demo_effect(self, incident_id, fault=None):
         run_id = await self.db.fetchval('SELECT id FROM runs WHERE incident_id=$1 ORDER BY id DESC LIMIT 1', incident_id)

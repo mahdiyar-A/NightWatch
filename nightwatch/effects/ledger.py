@@ -289,7 +289,10 @@ class Ledger:
 
     async def needing_reconcile(self, limit: int = 50) -> list[str]:
         rows = await self.db.fetch(
+            # A row flagged needs_human already used its lookups: re-probing it every pass would call Slack/GitHub
+            # forever. It waits for a human resolution instead.
             """SELECT delivery_id FROM effects WHERE outcome IN ('unknown','accepted')
+                  AND coalesce(evidence->>'needs_human', 'false') <> 'true'
                ORDER BY updated_at, id LIMIT $1""", limit)
         return [r["delivery_id"] for r in rows]
 

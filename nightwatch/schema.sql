@@ -158,5 +158,10 @@ CREATE TABLE IF NOT EXISTS policy_rules (
     enabled     boolean NOT NULL DEFAULT true
 );
 
+-- Outbox intent: which effect kinds the completed report owes (written in the same transaction as the report) and
+-- the run that produced it. NULL / empty = no effects (MCP-only runs, rows written before this column existed).
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS effect_kinds text[];
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS report_run_id bigint;
+
 CREATE TABLE IF NOT EXISTS incident_feedback (id bigserial primary key, incident_id bigint not null, kind text not null, user_id text, value text, created_at timestamptz not null default clock_timestamp(), unique(incident_id, kind, user_id));
 CREATE TABLE IF NOT EXISTS slack_interactions (id text primary key, received_at timestamptz not null default clock_timestamp());

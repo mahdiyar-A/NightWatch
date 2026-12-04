@@ -1,4 +1,4 @@
-﻿"""Signed Slack events and interactive incident controls."""
+"""Signed Slack events and interactive incident controls."""
 from __future__ import annotations
 
 import hashlib
@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
+from .effects.neutralize import slack_text
 from .liveness import ContinuationRefused
 
 router = APIRouter()
@@ -19,11 +20,12 @@ log = logging.getLogger(__name__)
 
 
 def build_report_blocks(incident_id, summary, confidence, not_checked):
-    gaps = [str(g.get('reason', g)) if isinstance(g, dict) else str(g) for g in (not_checked or [])]
+    # Every model-derived string is neutralised (Slack escaping, no broadcasts, defanged links) before posting.
+    gaps = [slack_text(g.get('reason', g)) if isinstance(g, dict) else slack_text(g) for g in (not_checked or [])]
     context = ('Not checked: ' + ('; '.join(gaps) if gaps else 'None reported'))[:2000]
     return [
         {'type': 'header', 'text': {'type': 'plain_text', 'text': f'Incident {incident_id} report'}},
-        {'type': 'section', 'text': {'type': 'mrkdwn', 'text': f'{summary or "No summary available"}\n\n*Confidence:* {confidence or "inconclusive"}'[:3000]}},
+        {'type': 'section', 'text': {'type': 'mrkdwn', 'text': f'{slack_text(summary or "No summary available")}\n\n*Confidence:* {slack_text(confidence or "inconclusive")}'[:3000]}},
         {'type': 'context', 'elements': [{'type': 'mrkdwn', 'text': context}]},
         {'type': 'actions', 'elements': [
             {'type': 'button', 'action_id': action, 'text': {'type': 'plain_text', 'text': label}, 'value': str(incident_id)}
@@ -38,7 +40,7 @@ async def report_payload(nw, incident_id) -> dict:
         raise ValueError(f'incident {incident_id} not found')
     report = row['report'] or {}
     summary = report.get('summary') or row['summary'] or 'No summary available'
-    return {'channel': nw.slack_channel, 'text': summary,
+    return {'channel': nw.slack_channel, 'text': slack_text(summary)[:3000],
             'blocks': build_report_blocks(incident_id, summary, report.get('confidence'), report.get('not_checked'))}
 
 
@@ -96,6 +98,12 @@ async def _handle(nw, interaction_id, action, incident_id, user_id, response_url
             await nw.db.execute('INSERT INTO incident_feedback(incident_id, kind, user_id, value) VALUES($1,$2,$3,$4) ON CONFLICT (incident_id, kind, user_id) DO NOTHING', incident_id, action, user_id, action)
     except Exception:
         log.exception('Slack interaction failed')
+        # Do not consume the click silently: release the claim so a redelivery can retry, and tell the user.
+        try:
+            await nw.db.execute('DELETE FROM slack_interactions WHERE id=$1', interaction_id)
+            await _reply(response_url, 'NightWatch could not process that action; please try again.')
+        except Exception:
+            log.exception('Slack interaction cleanup failed')
 
 
 @router.post('/slack/interactions')

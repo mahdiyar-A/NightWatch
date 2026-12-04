@@ -39,7 +39,10 @@ def _text(value, name):
 class MCPTools:
     def __init__(self, nw):
         self.nw = nw
-        # Fail closed: investigations submitted here must never dispatch effects.
+        # Fail closed: investigations submitted here must never dispatch effects. The empty intent is stored with
+        # the report, so an API process on the same database does not backfill effects for them either.
+        nw.effect_kinds = ()
+
         async def no_effects(*args, **kwargs):
             return None
         nw._create_effects = no_effects

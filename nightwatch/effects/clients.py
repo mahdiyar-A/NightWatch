@@ -59,6 +59,9 @@ class SlackWebClient:
             # Slack validates before posting: an ok=false body means nothing was posted.
             if data.get("error") == "ratelimited":
                 raise RateLimited("ratelimited", retry_after=_retry_after(resp))
+            # Slack documents these as possibly partially applied: the message may exist, so reconcile, never assume.
+            if data.get("error") in ("internal_error", "fatal_error", "request_timeout", "service_unavailable"):
+                raise Ambiguous(f"slack error {data.get('error')}", status=resp.status_code)
             raise Permanent(f"slack error {data.get('error')}", status=resp.status_code)
         return {"ts": data.get("ts"), "channel": data.get("channel")}
 

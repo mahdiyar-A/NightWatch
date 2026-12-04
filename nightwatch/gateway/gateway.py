@@ -34,6 +34,7 @@ from ..llm.base import LLM
 from ..providers.base import CallContext, ProviderRegistry, ToolProvider, ToolResult, ToolSpec
 from ..safety.pipeline import SafetyPipeline, command_of, is_command_tool
 from ..safety.policy import PolicyStore
+from ..safety.output_rail import MARKER_PREFIX, mark_tool_output, marker
 from ..safety.redaction import redact, redact_obj
 from ..safety.verdict import LAYER_MUTATION_GUARD, Verdict
 from ..util import args_hash
@@ -133,8 +134,15 @@ class Gateway:
         raw = await self._execute(ctx, spec, provider, tool, args)
         content = redact(raw.content, max_chars=self.settings.output_max_summary_input)
         ctx.progress.progress()
+        # injection tripwire: mark instruction-like records as untrusted (never blocks; fails open, see output_rail)
+        content, suspected = await mark_tool_output(content, tool=tool, journal=ctx.journal or self.journal,
+                                                    run_id=ctx.run_id, agent_id=ctx.agent_id)
         content = await self.capper.cap(content, tool)
+        if suspected and MARKER_PREFIX not in content:     # the cap's summary may have dropped the markers
+            content = marker("see-markers") + content
         res = ToolResult(content, is_error=raw.is_error, refused=raw.refused, meta=redact_obj(dict(raw.meta)))
+        if suspected:
+            res.meta["injection_suspected"] = True
 
         if key is not None and not res.is_error:
             await self._cache_put(ctx, key, {"content": res.content, "is_error": False, "meta": res.meta})

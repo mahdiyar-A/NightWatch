@@ -24,7 +24,6 @@ from .lab import load_scenario
 from .liveness import (EvidenceReplayGateway, InvestigationStopped, ProgressTracker,
                        mark_run_failed, request_continuation, run_watched, sweeper_loop)
 from .llm.factory import build_llm
-from .providers.base import ProviderRegistry
 from .providers.fixtures import FixtureProvider
 from .safety import check_input, redact_obj, wrap_untrusted
 

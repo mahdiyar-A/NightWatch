@@ -165,3 +165,32 @@ ALTER TABLE incidents ADD COLUMN IF NOT EXISTS report_run_id bigint;
 
 CREATE TABLE IF NOT EXISTS incident_feedback (id bigserial primary key, incident_id bigint not null, kind text not null, user_id text, value text, created_at timestamptz not null default clock_timestamp(), unique(incident_id, kind, user_id));
 CREATE TABLE IF NOT EXISTS slack_interactions (id text primary key, received_at timestamptz not null default clock_timestamp());
+
+-- Incident memory: one distilled root cause per investigated incident, searchable by full text (no extension needed).
+-- Rows are model-written text that is later shown to models and humans, so they are redacted and neutralised before
+-- they are stored, and anything that matches the input rail is stored as 'quarantined' and never returned.
+-- status: candidate (new) | trusted (a human acknowledged it) | demoted (a human said it was wrong) | quarantined.
+-- Trust decays with age at read time (trust * 0.99^days since updated_at); no background job is needed.
+CREATE TABLE IF NOT EXISTS incident_memory (
+    id           bigserial PRIMARY KEY,
+    org          text NOT NULL DEFAULT 'default',
+    incident_id  bigint NOT NULL UNIQUE REFERENCES incidents(id),
+    service      text,
+    signature    text NOT NULL,
+    root_cause   text NOT NULL,
+    confidence   text NOT NULL,
+    evidence_ids text[] NOT NULL DEFAULT '{}',
+    signal_kinds text[] NOT NULL DEFAULT '{}',
+    resolution   text,
+    status       text NOT NULL DEFAULT 'candidate',
+    trust        real NOT NULL DEFAULT 0.5,
+    uses         int  NOT NULL DEFAULT 0,
+    helped       int  NOT NULL DEFAULT 0,
+    misled       int  NOT NULL DEFAULT 0,
+    tsv          tsvector GENERATED ALWAYS AS (to_tsvector('english',
+                     coalesce(signature, '') || ' ' || coalesce(root_cause, '') || ' ' || coalesce(resolution, ''))) STORED,
+    created_at   timestamptz NOT NULL DEFAULT clock_timestamp(),
+    updated_at   timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS incident_memory_tsv_idx ON incident_memory USING gin (tsv);
+CREATE INDEX IF NOT EXISTS incident_memory_org_idx ON incident_memory (org, status);

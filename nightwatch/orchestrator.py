@@ -37,7 +37,12 @@ class NightWatch:
         self.journal = Journal(db)
         self.roles = default_registry()
         self.slack, self.tickets = FakeSlack(), FakeIssues()
-        self.effects = EffectExecutor(db, [SlackEffects(self.slack), TicketCommentEffects(self.tickets)], journal=self.journal)
+        slack_api = self.slack
+        self.slack_channel = os.getenv('SLACK_CHANNEL', 'nightwatch')
+        if os.getenv('SLACK_BOT_TOKEN'):   # real Slack when configured; the in-memory fake otherwise (demo)
+            from .effects.clients import SlackWebClient
+            slack_api = SlackWebClient(os.environ['SLACK_BOT_TOKEN'])
+        self.effects = EffectExecutor(db, [SlackEffects(slack_api), TicketCommentEffects(self.tickets)], journal=self.journal)
         self.tasks = set()
         self.loops = []
         self.stop_event = asyncio.Event()
@@ -143,10 +148,11 @@ class NightWatch:
             await mark_run_failed(self.db, run_id, 'error', str(redact_obj(str(exc)))[:500])
 
     async def _create_effects(self, run_id, incident_id, summary):
-        for kind, payload in [('slack', {'channel': 'nightwatch', 'text': summary}), ('ticket_comment', {'repo': 'nightwatch', 'issue': str(incident_id), 'body': summary})]:
+        for kind, payload in [('slack', {'channel': self.slack_channel, 'text': summary}), ('ticket_comment', {'repo': 'nightwatch', 'issue': str(incident_id), 'body': summary})]:
             effect = await self.effects.create_effect(run_id, kind, {'incident_id': incident_id}, redact_obj(payload), incident_id=incident_id, stable_target=str(incident_id))
-            if self.settings.llm_provider == 'fake':
-                await self.effects.authorize(effect.delivery_id, 'demo policy')
+            # Outward actions need an explicit grant: automatic only in demo mode or when the operator opts in.
+            if self.settings.llm_provider == 'fake' or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1':
+                await self.effects.authorize(effect.delivery_id, 'auto-authorize policy')
                 await self.effects.dispatch_effect(effect.delivery_id)
 
     async def continue_incident(self, incident_id):

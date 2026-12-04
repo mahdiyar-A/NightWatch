@@ -3,11 +3,11 @@
 Several suites share the dev Postgres cluster and the shared `db` fixture truncates every table
 between tests, so a long-running flood test would see its rows wiped by a neighbour. Importing
 `db` from here shadows the shared fixture with one bound to a database that only this test
-process uses (created on demand, dropped at the end).
+process uses (created on demand, one per test module, dropped at the end).
 """
 from __future__ import annotations
 
-import os
+import uuid
 from urllib.parse import urlsplit, urlunsplit
 
 import asyncpg
@@ -25,7 +25,7 @@ def _with_db(url: str, name: str) -> str:
 
 @pytest_asyncio.fixture(scope="session")
 async def _p12_db(database_url):
-    name = f"nw_p12_{os.getpid()}"
+    name = f"nw_p12_{uuid.uuid4().hex[:12]}"   # one per importing module: no clashes
     admin = await asyncpg.connect(database_url)
     try:
         await admin.execute(f'DROP DATABASE IF EXISTS "{name}"')

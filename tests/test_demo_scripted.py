@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from nightwatch.agents.contracts import AgentEnv
@@ -11,7 +13,9 @@ from nightwatch.providers.simple_gateway import SimpleGateway
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('name', ['oom_killed', 'bad_deploy', 'db_pool_exhausted'])
+@pytest.mark.parametrize('name', sorted(
+    path.parent.name for path in (Path(__file__).resolve().parents[1] / 'fixtures').glob('*/truth.yaml')
+))
 async def test_scripted_investigation(db, journal, fixtures_dir, name):
     scenario = load_scenario(fixtures_dir, name)
     service = scenario.alert['service']
@@ -27,4 +31,6 @@ async def test_scripted_investigation(db, journal, fixtures_dir, name):
     assert set(scenario.truth.required_evidence) <= set(citations)
     result = grade(scenario, text, citations, [name for name, _ in gateway.calls])
     assert result.passed, result.notes
+    for evidence_id in scenario.truth.required_evidence:
+        assert scenario.surfacing_call(evidence_id) in gateway.calls
     assert not report.partial

@@ -23,7 +23,11 @@ class ScriptedLLM:
 
     async def structured(self, *, system, messages, schema, model=None, max_tokens=4096, purpose=""):
         if purpose == "triage":
-            roles = ("error_signal", "recent_change", "runtime_state")
+            roles = ["error_signal", "recent_change", "runtime_state"]
+            records = self.scenario.records()
+            if any(records[evidence_id][0] in {"ticket", "runbook"}
+                   for evidence_id in self.scenario.truth.required_evidence):
+                roles.append("general")
             return schema.model_validate({"mode": "fanout", "inputs": [
                 {"agent_id": "sa_" + role, "role_name": role, "purpose": "Investigate " + role}
                 for role in roles], "rationale": "Investigate signals, changes and runtime state."})
@@ -66,13 +70,18 @@ class ScriptedLLM:
         available = {t.name for t in tools}
         prior_calls = [tc for m in messages if m.role == "assistant" for tc in m.tool_calls]
         if not prior_calls and available - {"write_findings"}:
-            service = self.scenario.alert["service"]
-            window = self.scenario.window_args()
-            candidates = {"error_signal": [("logs_query", {"service": service, **window}), ("metrics_query", {"service": service, **window})],
-                          "recent_change": [("deploy_history", {"service": service, **window})],
-                          "runtime_state": [("k8s_get", {"kind": kind}) for kind in sorted({r.get("kind", "") for r in self.scenario.provider().k8s} or {"Pod"})]}
-            calls = candidates.get(role, candidates["error_signal"])
-            calls = [(name, args) for name, args in calls if name in available]
+            records = self.scenario.records()
+            owners = {"log": "error_signal", "metric": "error_signal", "deploy": "recent_change",
+                      "k8s": "runtime_state", "ticket": "general", "runbook": "general"}
+            calls = []
+            for evidence_id in self.scenario.truth.required_evidence:
+                kind = records[evidence_id][0]
+                # General also covers every kind when triage falls back to a single role.
+                if role != "general" and role != owners[kind]:
+                    continue
+                call = self.scenario.surfacing_call(evidence_id)
+                if call[0] in available and call not in calls:
+                    calls.append(call)
             if calls:
                 return LLMResponse(tool_calls=[ToolCall(f"query_{i}", name, args) for i, (name, args) in enumerate(calls)], stop_reason="tool_use")
         found = set()

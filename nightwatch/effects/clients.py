@@ -51,9 +51,9 @@ class SlackWebClient:
         self._client = client or httpx.AsyncClient(base_url=base_url, timeout=timeout_s)
         self._headers = {"Authorization": f"Bearer {token}"}
 
-    async def post_message(self, channel: str, text: str, metadata: dict[str, Any]) -> dict[str, Any]:
+    async def post_message(self, channel: str, text: str, metadata: dict[str, Any], blocks: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         resp = await _send(self._client, "POST", "/chat.postMessage", headers=self._headers,
-                           json={"channel": channel, "text": text, "metadata": metadata})
+                           json={"channel": channel, "text": text, "metadata": metadata, **({"blocks": blocks} if blocks is not None else {})})
         data = resp.json()
         if not data.get("ok"):
             # Slack validates before posting: an ok=false body means nothing was posted.
@@ -90,8 +90,8 @@ class SlackWebhookClient:
         self.url = url
         self._client = client or httpx.AsyncClient(timeout=timeout_s)
 
-    async def post_message(self, channel: str, text: str, metadata: dict[str, Any]) -> dict[str, Any]:
-        resp = await _send(self._client, "POST", self.url, json={"text": text})
+    async def post_message(self, channel: str, text: str, metadata: dict[str, Any], blocks: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        resp = await _send(self._client, "POST", self.url, json={"text": text, **({"blocks": blocks} if blocks is not None else {})})
         if resp.status_code >= 400:
             raise Permanent(f"webhook {resp.status_code}", status=resp.status_code)
         return {}   # no ts: the executor records `accepted`, not `succeeded`

@@ -42,7 +42,9 @@ async def lifespan(app):
         await db.close()
 
 
+from .slack_app import router as slack_router
 app = FastAPI(lifespan=lifespan)
+app.include_router(slack_router)   # signed Slack events/interactions; returns 503 unless SLACK_SIGNING_SECRET is set
 
 
 def nw(request: Request):

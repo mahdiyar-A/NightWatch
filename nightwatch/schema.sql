@@ -157,3 +157,6 @@ CREATE TABLE IF NOT EXISTS policy_rules (
     description text,
     enabled     boolean NOT NULL DEFAULT true
 );
+
+CREATE TABLE IF NOT EXISTS incident_feedback (id bigserial primary key, incident_id bigint not null, kind text not null, user_id text, value text, created_at timestamptz not null default clock_timestamp(), unique(incident_id, kind, user_id));
+CREATE TABLE IF NOT EXISTS slack_interactions (id text primary key, received_at timestamptz not null default clock_timestamp());

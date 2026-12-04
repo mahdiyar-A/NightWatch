@@ -97,7 +97,7 @@ class EffectProvider(Protocol):
 
 
 class SlackAPI(Protocol):
-    async def post_message(self, channel: str, text: str, metadata: dict[str, Any]) -> dict[str, Any]: ...
+    async def post_message(self, channel: str, text: str, metadata: dict[str, Any], blocks: list[dict[str, Any]] | None = None) -> dict[str, Any]: ...
 
     async def history(self, channel: str, oldest: float | None) -> tuple[list[dict[str, Any]], bool]:
         """(messages, complete). complete=False if the scan stopped early (page cap)."""
@@ -161,7 +161,8 @@ class SlackEffects:
     async def apply(self, step, effect, payload):
         _step_error(step, self.steps)
         meta = {"event_type": SLACK_EVENT_TYPE, "event_payload": {"delivery_id": effect.delivery_id}}
-        res = await self.api.post_message(payload["channel"], payload["text"], meta)
+        kwargs = {"blocks": payload["blocks"]} if payload.get("blocks") is not None else {}
+        res = await self.api.post_message(payload["channel"], payload["text"], meta, **kwargs)
         ts = res.get("ts")
         return Receipt({"channel": payload["channel"], "ts": ts}, confirmed=ts is not None)
 

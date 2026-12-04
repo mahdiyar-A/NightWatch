@@ -62,10 +62,10 @@ class FakeSlack(_Base):
         super().__init__(faults)
         self.messages: dict[str, list[dict[str, Any]]] = {}
 
-    async def post_message(self, channel, text, metadata):
+    async def post_message(self, channel, text, metadata, blocks=None):
         def commit():
             ts = f"{time.time():.6f}.{next(self._ids)}"
-            msg = {"ts": ts, "text": text, "metadata": metadata, "posted_at": time.time()}
+            msg = {"ts": ts, "text": text, "metadata": metadata, "blocks": blocks, "posted_at": time.time()}
             self.messages.setdefault(channel, []).append(msg)
             return {"ok": True, "ts": ts, "channel": channel}
         return self._write("post_message", commit)

@@ -168,7 +168,9 @@ class NightWatch:
             await mark_run_failed(self.db, run_id, 'error', str(redact_obj(str(exc)))[:500])
 
     async def _create_effects(self, run_id, incident_id, summary):
-        for kind, payload in [('slack', {'channel': self.slack_channel, 'text': summary}), ('ticket_comment', {'repo': 'nightwatch', 'issue': str(incident_id), 'body': summary})]:
+        from .slack_app import report_payload
+        rp = await report_payload(self, incident_id)       # report text plus Continue / Wrong root cause / Acknowledge buttons
+        for kind, payload in [('slack', {'channel': rp['channel'], 'text': rp['text'], 'blocks': rp['blocks']}), ('ticket_comment', {'repo': 'nightwatch', 'issue': str(incident_id), 'body': summary})]:
             effect = await self.effects.create_effect(run_id, kind, {'incident_id': incident_id}, redact_obj(payload), incident_id=incident_id, stable_target=str(incident_id))
             # Outward actions need an explicit grant: automatic only in demo mode or when the operator opts in.
             if self.settings.scripted or os.getenv('EFFECTS_AUTO_AUTHORIZE') == '1':

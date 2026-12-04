@@ -38,8 +38,8 @@ def _to_api_messages(messages: list[Message]) -> list[dict[str, Any]]:
 
 class AnthropicLLM:
     def __init__(self, api_key: str | None = None, default_model: str = "claude-sonnet-5-5",
-                 max_retries: int = 4):
-        self.client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0)
+                 max_retries: int = 4, http_client=None):
+        self.client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0, http_client=http_client)
         self.default_model = default_model
         self.max_retries = max_retries
         self.usage = Usage()

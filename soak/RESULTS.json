@@ -1,0 +1,25 @@
+{
+  "date_utc": "2026-12-04 15:28",
+  "model": "scripted (platform soak, not model quality)",
+  "sent": 200,
+  "duplicates_sent": 30,
+  "killed": true,
+  "intake_seconds": 6.8,
+  "http_non_200": 0,
+  "unauthenticated_rejected": true,
+  "in_flight_at_kill": 1,
+  "settle_seconds": 47.4,
+  "metrics_ok": true,
+  "incident_status": {
+    "unfinished": 1,
+    "investigated": 127
+  },
+  "alerts_stored": 170,
+  "stuck_open": 0,
+  "unfinished_without_reason": 0,
+  "running_runs_left": 0,
+  "duplicate_effects": 0,
+  "investigated_with_effects_done": "127/127",
+  "effects_not_succeeded": 1,
+  "ok": true
+}

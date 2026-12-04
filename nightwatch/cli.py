@@ -157,3 +157,20 @@ def models_check():
     for row in llm.status():
         p = probes[row['name']]
         typer.echo(f"{row['name']:<16} {row['model']:<34} tier={row['tier']:<9} tools={'ok' if p['tools_ok'] else 'FAIL'} {p['detail']}")
+
+
+@app.command()
+def soak(n: int = 200, dupes: int = 30, kill: bool = True):
+    """Production-style soak: real server process, authenticated flood, hard kill mid-run, restart, invariants."""
+    import json
+    import os
+    from .soak import run_soak
+    url = os.environ.get('DATABASE_URL') or __import__('nightwatch.devdb', fromlist=['x']).ensure_dev_postgres()
+    report = asyncio.run(run_soak(url, n, dupes, kill))
+    import datetime
+    from pathlib import Path
+    report = {'date_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M'), 'model': 'scripted (platform soak, not model quality)', **report}
+    Path('soak').mkdir(exist_ok=True)
+    Path('soak/RESULTS.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    typer.echo(json.dumps(report, indent=2))
+    raise typer.Exit(0 if report['ok'] else 1)

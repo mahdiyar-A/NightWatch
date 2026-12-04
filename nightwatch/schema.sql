@@ -166,6 +166,16 @@ ALTER TABLE incidents ADD COLUMN IF NOT EXISTS report_run_id bigint;
 CREATE TABLE IF NOT EXISTS incident_feedback (id bigserial primary key, incident_id bigint not null, kind text not null, user_id text, value text, created_at timestamptz not null default clock_timestamp(), unique(incident_id, kind, user_id));
 CREATE TABLE IF NOT EXISTS slack_interactions (id text primary key, received_at timestamptz not null default clock_timestamp());
 
+-- Intake controls are org-scoped and independently managed.
+CREATE TABLE IF NOT EXISTS silences (
+    id bigserial PRIMARY KEY, org text NOT NULL DEFAULT 'default', matcher jsonb NOT NULL,
+    starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, created_by text, reason text
+);
+CREATE TABLE IF NOT EXISTS maintenance_windows (
+    id bigserial PRIMARY KEY, org text NOT NULL DEFAULT 'default', matcher jsonb NOT NULL,
+    starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, created_by text, reason text
+);
+
 -- Incident memory: one distilled root cause per investigated incident, searchable by full text (no extension needed).
 -- Rows are model-written text that is later shown to models and humans, so they are redacted and neutralised before
 -- they are stored, and anything that matches the input rail is stored as 'quarantined' and never returned.

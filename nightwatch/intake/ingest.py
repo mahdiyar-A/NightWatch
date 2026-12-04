@@ -21,6 +21,7 @@ from ..db import Database
 from ..llm import LLM
 from ..models import severity_rank
 from .normalize import fingerprint, normalize
+from .hygiene import decide
 
 log = logging.getLogger("nightwatch.intake")
 
@@ -34,6 +35,7 @@ class IngestResult:
     correlation: dict[str, Any] | None = None
     admission: AdmissionResult | None = None
     recurrence: RecurrenceVerdict | None = None
+    suppressed: str | None = None
 
 
 async def ingest_alert(db: Database, settings: Settings, source: str, raw: Any, *, start_run: StartRun,
@@ -61,6 +63,19 @@ async def ingest_alert(db: Database, settings: Settings, source: str, raw: Any, 
             return IngestResult(existing["id"], True, existing["incident_id"])
         alert_id, received_at = row["id"], row["received_at"]
         metrics.inc("alerts_ingested_total", source=n.source)
+
+        try:
+            # A failed control lookup must not lose an alert or poison the transaction.
+            async with conn.transaction():
+                suppression = await decide(conn, org, n, received_at)
+        except Exception:  # noqa: BLE001 - fail open for availability
+            log.exception("suppression lookup failed; alert will be investigated")
+            suppression = None
+        if suppression:
+            correlation = {"decision": "suppressed", "suppressed": suppression}
+            await conn.execute("UPDATE alerts SET correlation=$2 WHERE id=$1", alert_id, correlation)
+            metrics.inc("alerts_suppressed_total", reason=suppression.split(":", 1)[0])
+            return IngestResult(alert_id, False, correlation=correlation, suppressed=suppression)
 
         decision = await correlator.correlate(conn, org=org, alert_id=alert_id, alert=n, received_at=received_at)
         target = decision.merge_into

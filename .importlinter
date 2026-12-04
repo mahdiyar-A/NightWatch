@@ -1,0 +1,69 @@
+[importlinter]
+root_package = nightwatch
+include_external_packages = False
+
+[importlinter:contract:layers]
+name = Runtime layers
+type = layers
+layers =
+    nightwatch.api | nightwatch.cli | nightwatch.mcp_server | nightwatch.slack_app
+    nightwatch.orchestrator
+    nightwatch.dispatch
+    nightwatch.agents | nightwatch.triage | nightwatch.synthesis | nightwatch.correlation
+    nightwatch.gateway | nightwatch.liveness
+    nightwatch.safety | nightwatch.providers | nightwatch.adapters | nightwatch.runbooks
+    nightwatch.llm | nightwatch.db | nightwatch.journal | nightwatch.metrics | nightwatch.config | nightwatch.models | nightwatch.util
+
+[importlinter:contract:investigators]
+name = Investigator code cannot reach effects
+type = forbidden
+source_modules =
+    nightwatch.agents
+    nightwatch.triage
+    nightwatch.synthesis
+    nightwatch.gateway
+    nightwatch.adapters
+    nightwatch.providers
+forbidden_modules =
+    nightwatch.effects
+
+[importlinter:contract:effects]
+name = Effects cannot depend on investigators
+type = forbidden
+source_modules =
+    nightwatch.effects
+forbidden_modules =
+    nightwatch.agents
+    nightwatch.triage
+    nightwatch.synthesis
+
+[importlinter:contract:adapters]
+name = Adapters cannot depend on gateway or safety
+type = forbidden
+source_modules =
+    nightwatch.adapters
+forbidden_modules =
+    nightwatch.gateway
+    nightwatch.safety
+
+[importlinter:contract:runtime]
+name = Runtime cannot depend on evaluation packages
+type = forbidden
+source_modules =
+    nightwatch.agents
+    nightwatch.triage
+    nightwatch.synthesis
+    nightwatch.correlation
+    nightwatch.dispatch
+    nightwatch.gateway
+    nightwatch.liveness
+    nightwatch.safety
+    nightwatch.providers
+    nightwatch.adapters
+    nightwatch.runbooks
+    nightwatch.effects
+forbidden_modules =
+    nightwatch.lab
+    nightwatch.chaos
+    nightwatch.soak
+    nightwatch.demo

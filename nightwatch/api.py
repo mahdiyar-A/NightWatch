@@ -50,6 +50,8 @@ async def lifespan(app):
 from .slack_app import router as slack_router
 app = FastAPI(lifespan=lifespan)
 app.include_router(slack_router)   # signed Slack events/interactions; returns 503 unless SLACK_SIGNING_SECRET is set
+from .intake_api import router as intake_router
+app.include_router(intake_router)  # silences and intake statistics (behind the same API key as every other route)
 
 FLOOD_ORG = 'demo-flood'
 MAX_ALERT_BODY = 1_000_000         # bytes accepted on /alerts/{source}

@@ -11,7 +11,7 @@ from .aws import AwsProvider
 from .composite import CompositeProvider
 
 
-def build_registry_from_env(settings, scenario_provider=None):
+def build_registry_from_env(settings, scenario_provider=None, extra_providers=()):
     live = []
     if os.getenv('PROMETHEUS_URL'):
         live.append(PrometheusProvider(os.environ['PROMETHEUS_URL'], token=os.getenv('PROMETHEUS_TOKEN')))
@@ -50,6 +50,10 @@ def build_registry_from_env(settings, scenario_provider=None):
             composite = CompositeProvider(members[0].name, members)
         composite.tools = composite_specs
         registry.register(composite)
+    # Providers built by the caller (for example the DB-backed incident memory) join as they are: this package
+    # stays free of safety/effects imports, so the caller owns their construction.
+    for provider in extra_providers:
+        registry.register(provider)
     return registry
 
 

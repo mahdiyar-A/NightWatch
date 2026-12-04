@@ -129,7 +129,7 @@ def test_storage_uri():
 
 # ---------------- roles ----------------
 
-CAPS = {s.capability for s in FIXTURE_TOOLS if not s.mutates}
+CAPS = {s.capability for s in FIXTURE_TOOLS if not s.mutates} | {"history"}   # `history` comes from the incident-memory tool
 SIX = {"error_signal", "recent_change", "runtime_state", "runbook_lookup", "ticket_history", "general"}
 
 
@@ -151,7 +151,7 @@ def test_available_roles_filter_by_tags_and_general_always_offered():
     reg = default_registry()
     only_logs = {r.name for r in reg.list_available_roles({"logs"})}
     assert only_logs == {"general"}
-    assert {r.name for r in reg.list_available_roles({"logs", "metrics", "tickets"})} == {
+    assert {r.name for r in reg.list_available_roles({"logs", "metrics", "tickets", "history"})} == {
         "error_signal", "ticket_history", "general"}
     assert {r.name for r in reg.list_available_roles(CAPS)} == SIX
     assert reg.list_available_roles(set()) == []

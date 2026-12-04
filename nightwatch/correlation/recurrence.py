@@ -65,12 +65,29 @@ def _clip(obj: Any) -> str:
 
 async def _search(db: Database, org: str, incident_id: int, args: dict[str, Any]) -> Any:
     limit = max(1, min(10, int(args.get("limit") or 5)))
-    service = args.get("service")
-    rows = await db.fetch(
-        """SELECT id, title, service, severity, status, opened_at, left(coalesce(summary, ''), 300) AS summary
-             FROM incidents WHERE org=$1 AND id < $2 AND status <> 'merged'
-              AND ($3::text IS NULL OR lower(service) = lower($3))
-            ORDER BY id DESC LIMIT $4""", org, incident_id, service if isinstance(service, str) else None, limit)
+    service = args.get("service") if isinstance(args.get("service"), str) else None
+    cols = "id, title, service, severity, status, opened_at, left(coalesce(summary, ''), 300) AS summary"
+    # Incidents whose remembered root cause matches this incident's wording come first (full-text rank); newest-first
+    # listing fills the rest. With no memory rows the first part is empty and the behaviour is the plain listing.
+    ranked: list[int] = []
+    try:
+        from ..memory import similar_incident_ids
+        cur = await db.fetchrow("SELECT title, service FROM incidents WHERE id=$1", incident_id)
+        if cur is not None:
+            ranked = await similar_incident_ids(db, org, incident_id, f"{cur['title'] or ''} {cur['service'] or ''}",
+                                                service=service, limit=limit)
+    except Exception:  # noqa: BLE001 - memory is an aid; the plain listing still works without it
+        log.warning("memory-assisted incident search unavailable", exc_info=True)
+    rows: list[Any] = []
+    if ranked:
+        by_id = {r["id"]: r for r in await db.fetch(
+            f"SELECT {cols} FROM incidents WHERE org=$1 AND id = ANY($2::bigint[]) AND status <> 'merged'", org, ranked)}
+        rows = [by_id[i] for i in ranked if i in by_id]
+    if len(rows) < limit:
+        rows += await db.fetch(
+            f"""SELECT {cols} FROM incidents WHERE org=$1 AND id < $2 AND status <> 'merged'
+                  AND ($3::text IS NULL OR lower(service) = lower($3)) AND NOT (id = ANY($5::bigint[]))
+                ORDER BY id DESC LIMIT $4""", org, incident_id, service, limit - len(rows), [r["id"] for r in rows])
     return [dict(r) for r in rows]
 
 

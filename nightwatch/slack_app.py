@@ -14,6 +14,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
 from .effects.neutralize import slack_text
 from .liveness import ContinuationRefused
+from .memory import apply_feedback
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -95,7 +96,10 @@ async def _handle(nw, interaction_id, action, incident_id, user_id, response_url
             except ContinuationRefused as exc:
                 await _reply(response_url, f'Cannot continue investigation: {exc.reason}')
         else:
-            await nw.db.execute('INSERT INTO incident_feedback(incident_id, kind, user_id, value) VALUES($1,$2,$3,$4) ON CONFLICT (incident_id, kind, user_id) DO NOTHING', incident_id, action, user_id, action)
+            recorded = await nw.db.fetchval('INSERT INTO incident_feedback(incident_id, kind, user_id, value) VALUES($1,$2,$3,$4) ON CONFLICT (incident_id, kind, user_id) DO NOTHING RETURNING id', incident_id, action, user_id, action)
+            if recorded is not None:
+                # A repeated click by the same person was already counted once; only a new click moves trust.
+                await apply_feedback(nw.db, incident_id, action)
     except Exception:
         log.exception('Slack interaction failed')
         # Do not consume the click silently: release the claim so a redelivery can retry, and tell the user.

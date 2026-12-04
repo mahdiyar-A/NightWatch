@@ -26,6 +26,7 @@ from .liveness import (EvidenceReplayGateway, InvestigationStopped, ProgressTrac
                        mark_run_failed, request_continuation, run_watched, sweeper_loop)
 from .llm.factory import build_llm
 from .llm.metered import MeteredLLM
+from .memory import MemoryProvider, after_report as memory_after_report, enabled as memory_enabled
 from .providers.fixtures import FixtureProvider
 from .safety import check_input, redact_obj, wrap_untrusted
 
@@ -160,8 +161,9 @@ class NightWatch:
             # fixtures are added only in demo/lab mode.
             llm = meter = MeteredLLM(llm)
             fixture = FixtureProvider.for_scenario(self.settings.fixtures_dir, scenario_name) if scenario_name else None
-            registry = build_registry_from_env(self.settings, fixture)
-            if not registry.available_capabilities():
+            registry = build_registry_from_env(self.settings, fixture, extra_providers=[MemoryProvider(self.db, self.settings)] if memory_enabled() else [])
+            # Incident memory is not a data source: a run that can only consult past incidents checked nothing.
+            if not registry.available_capabilities() - {'history'}:
                 # Nothing to investigate with: say so plainly instead of producing a report that checked nothing.
                 await self.journal.append(run_id, 'run.no_data_sources', {'hint': 'configure PROMETHEUS_URL, LOKI_URL, KUBE_API_URL, ...'})
                 await mark_run_failed(self.db, run_id, 'error', 'no data sources configured')
@@ -189,6 +191,8 @@ class NightWatch:
                 await conn.execute('UPDATE incidents SET status=$2, unfinished_reason=$3, report=$4, summary=$5, effect_kinds=$6, report_run_id=$7 WHERE id=$1', incident_id, 'unfinished' if reason else 'investigated', reason, data, data['summary'], intent, run_id)
             if intent:
                 await self._create_effects(run_id, incident_id, data['summary'], intent)
+            if not reason:
+                await memory_after_report(self.db, self.settings, incident_id, run_id)   # best-effort, never raises
         except InvestigationStopped:
             pass
         except asyncio.CancelledError:

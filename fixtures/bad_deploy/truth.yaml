@@ -17,3 +17,8 @@ keywords:
 - 9f3e21c
 - regression
 - rollback
+tier: medium
+expected_sources:
+- logs
+- metrics
+- change_history

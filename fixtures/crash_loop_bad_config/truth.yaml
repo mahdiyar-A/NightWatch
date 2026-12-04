@@ -11,3 +11,8 @@ keywords:
 - CACHE_URL
 - config
 - missing
+tier: easy
+expected_sources:
+- logs
+- change_history
+- runtime_state

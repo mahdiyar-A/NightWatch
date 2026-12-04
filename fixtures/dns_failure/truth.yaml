@@ -11,3 +11,7 @@ keywords:
 - Corefile
 - forward
 - REFUSED
+tier: easy
+expected_sources:
+- logs
+- change_history

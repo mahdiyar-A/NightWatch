@@ -11,3 +11,7 @@ keywords:
 - endpoints
 - app.kubernetes.io/name
 - mismatch
+tier: easy
+expected_sources:
+- logs
+- runtime_state

@@ -44,3 +44,8 @@ causes:
   - idle in transaction
   - not released
   - client disconnect
+tier: hard
+expected_sources:
+- logs
+- metrics
+- change_history

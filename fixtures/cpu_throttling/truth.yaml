@@ -11,3 +11,8 @@ keywords:
 - cpu limit
 - 250m
 - CFS
+tier: medium
+expected_sources:
+- metrics
+- change_history
+- runtime_state

@@ -16,3 +16,7 @@ keywords:
 - api.taxvendor
 - upstream
 - deadline exceeded
+tier: medium
+expected_sources:
+- logs
+- metrics

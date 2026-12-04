@@ -13,3 +13,8 @@ keywords:
 - memory limit
 - 256Mi
 - out of memory
+tier: easy
+expected_sources:
+- logs
+- metrics
+- runtime_state

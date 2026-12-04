@@ -11,3 +11,7 @@ keywords:
 - quota
 - address-backfill
 - Retry-After
+tier: medium
+expected_sources:
+- logs
+- change_history

@@ -42,3 +42,9 @@ causes:
   - partial
   - orphaned
   - cleanup
+tier: hard
+expected_sources:
+- logs
+- metrics
+- change_history
+- runtime_state

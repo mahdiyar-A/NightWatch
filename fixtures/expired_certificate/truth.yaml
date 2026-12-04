@@ -12,3 +12,7 @@ keywords:
 - renewal
 - DNS-01
 - token
+tier: medium
+expected_sources:
+- logs
+- runtime_state

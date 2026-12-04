@@ -12,3 +12,8 @@ keywords:
 - v2.14.0-rc1
 - image tag
 - not found
+tier: easy
+expected_sources:
+- logs
+- change_history
+- runtime_state

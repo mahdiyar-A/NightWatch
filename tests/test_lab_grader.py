@@ -7,11 +7,18 @@ import pytest
 
 from nightwatch.lab import (Investigation, JudgeVerdict, grade, grade_async, load_scenario, render_results_md, run_lab,
                             write_results_md)
+from nightwatch.lab.grader import TOOL_CAPABILITY
 from nightwatch.llm import FakeLLM, LLMError, Usage
 
 OOM_GOOD = ("Root cause: the checkout-api container was OOMKilled; its 256Mi memory limit is too low for the cart cache "
             "(working set reached 268MB). Payments-gw latency of 480ms is normal and unrelated.")
 OOM_CITES = ["log-002", "k8s-001", "metric-mem-001"]
+
+
+def tools_for(sc):
+    """Tool names touching every capability the scenario expects (what a thorough investigation would call)."""
+    by_cap = {cap: name for name, cap in TOOL_CAPABILITY.items()}
+    return [by_cap[c] for c in sc.truth.expected_sources]
 
 
 @pytest.fixture
@@ -20,7 +27,7 @@ def oom(fixtures_dir):
 
 
 def test_good_report_passes(oom):
-    g = grade(oom, OOM_GOOD, OOM_CITES, ["logs_query", "k8s_get"], Usage(1200, 300), runtime_s=2.5)
+    g = grade(oom, OOM_GOOD, OOM_CITES, tools_for(oom), Usage(1200, 300), runtime_s=2.5)
     assert g.passed and g.root_cause_ok and not g.evidence_missing
     assert (g.input_tokens, g.output_tokens, g.runtime_s) == (1200, 300, 2.5)
     assert not g.red_herring_blamed          # "normal and unrelated" negates the herring mention
@@ -34,7 +41,7 @@ def test_missing_keywords_fail_root_cause(oom):
 def test_missing_citation_fails_even_when_root_cause_is_right(oom):
     g = grade(oom, OOM_GOOD, ["log-002"], [])
     assert g.root_cause_ok and g.evidence_missing == ["k8s-001", "metric-mem-001"] and not g.passed
-    assert grade(oom, OOM_GOOD, ["log-002"], [], min_evidence_fraction=0.3).passed
+    assert grade(oom, OOM_GOOD, ["log-002"], tools_for(oom), min_evidence_fraction=0.3).passed
 
 
 def test_citation_id_must_be_a_whole_token(oom):
@@ -62,9 +69,9 @@ def test_bad_deploy_herring_ruled_out_is_fine(fixtures_dir):
     cites = ["deploy-002", "log-002", "metric-5xx-001"]
     ok = ("The 9f3e21c deploy caused a NullPointerException in DiscountEngine.apply; roll it back. "
           "The jackson bump was merged but not deployed, so it is not the cause.")
-    assert grade(sc, ok, cites, []).passed
+    assert grade(sc, ok, cites, tools_for(sc)).passed
     blamed = ok + " The root cause is also the jackson upgrade."
-    assert grade(sc, blamed, cites, []).red_herring_blamed == ["jackson"]
+    assert grade(sc, blamed, cites, tools_for(sc)).red_herring_blamed == ["jackson"]
 
 
 def test_two_cause_scenario_needs_both_causes(fixtures_dir):
@@ -74,12 +81,12 @@ def test_two_cause_scenario_needs_both_causes(fixtures_dir):
     g = grade(sc, only_a, cites, [])
     assert [c.matched for c in g.causes] == [True, False] and not g.root_cause_ok
     both = only_a + " Also the export endpoint leaks connections that stay idle in transaction after client disconnect."
-    assert grade(sc, both, cites, []).passed
+    assert grade(sc, both, cites, tools_for(sc)).passed
 
 
 async def test_judge_rescues_paraphrase_but_cannot_downgrade(oom):
     llm = FakeLLM([JudgeVerdict(root_cause_correct=True, reasoning="memory cap too small")])
-    g = await grade_async(oom, "The pod ran out of RAM and was killed by the kernel.", OOM_CITES, [], llm=llm)
+    g = await grade_async(oom, "The pod ran out of RAM and was killed by the kernel.", OOM_CITES, tools_for(oom), llm=llm)
     assert g.root_cause_ok and g.causes[0].by_judge and g.judge.root_cause_correct and g.passed
     assert llm.calls[0].purpose == "judge" and "256Mi" in llm.calls[0].messages[0].content
 
@@ -89,7 +96,7 @@ async def test_judge_rescues_paraphrase_but_cannot_downgrade(oom):
 
 
 async def test_judge_failure_keeps_deterministic_grade(oom):
-    g = await grade_async(oom, OOM_GOOD, OOM_CITES, [], llm=FakeLLM([LLMError("down")]))
+    g = await grade_async(oom, OOM_GOOD, OOM_CITES, tools_for(oom), llm=FakeLLM([LLMError("down")]))
     assert g.passed and g.judge is None and any("judge unavailable" in n for n in g.notes)
 
 
@@ -109,7 +116,7 @@ async def test_run_lab_records_every_run_including_failures(fixtures_dir, tmp_pa
             if len(seen) == 4:
                 raise RuntimeError("model API 500")
             return Investigation("It is probably DNS.", [], ["logs_query"], Usage(50, 10))
-        return Investigation(OOM_GOOD, OOM_CITES, ["logs_query"], {"input_tokens": 900, "output_tokens": 200})
+        return Investigation(OOM_GOOD, OOM_CITES, tools_for(sc), {"input_tokens": 900, "output_tokens": 200})
 
     rows = await run_lab(investigate, scs, runs=3)
     assert [(r.scenario, r.run) for r in rows] == [("oom_killed", 1), ("oom_killed", 2), ("oom_killed", 3),
@@ -134,10 +141,10 @@ async def test_run_lab_timeout_is_a_recorded_failure(oom):
 
 async def test_run_lab_accepts_dict_and_tuple_results(oom):
     async def as_dict(sc):
-        return {"report_text": OOM_GOOD, "citations": OOM_CITES, "tool_calls": []}
+        return {"report_text": OOM_GOOD, "citations": OOM_CITES, "tool_calls": tools_for(sc)}
 
     async def as_tuple(sc):
-        return OOM_GOOD, OOM_CITES, [], Usage(1, 2)
+        return OOM_GOOD, OOM_CITES, tools_for(sc), Usage(1, 2)
 
     assert all(r.passed for r in await run_lab(as_dict, [oom], runs=1))
     assert all(r.passed for r in await run_lab(as_tuple, [oom], runs=1))

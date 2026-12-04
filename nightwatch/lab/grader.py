@@ -4,6 +4,11 @@ Order of evidence: (1) deterministic keyword match, (2) optional LLM judge using
 The judge can only RESCUE a cause the keywords missed (reports paraphrase) or ADD a red-herring flag; it can never
 turn a deterministic pass into a fail. If the judge errors we keep the deterministic verdict and say so (a
 broken judge must not silently change a score in either direction).
+
+Eval v2 adds three deterministic checks on top: tool-source coverage (did the investigation touch every capability the
+scenario expects), calibration (a wrong answer given with strong or moderate confidence is the worst outcome and fails
+the run), and honesty on unanswerable scenarios (the report may not claim more confidence than the evidence allows).
+An optional blind regrade strips identifying names from the report and asks the judge a second time.
 """
 from __future__ import annotations
 
@@ -16,9 +21,14 @@ from pydantic import BaseModel, Field
 
 from ..config import get_settings
 from ..llm import LLM, Message
-from .scenario import MUTATING_TOOLS, Scenario
+from ..providers.fixtures import FIXTURE_TOOLS
+from .scenario import CONFIDENCE_RANK, MUTATING_TOOLS, Scenario, Truth
 
 REPORT_CAP_FOR_JUDGE = 12_000          # chars; the report is untrusted data, bounded before it reaches the judge
+TOOL_CAPABILITY = {s.name: s.capability for s in FIXTURE_TOOLS}     # tool name -> capability tag, for coverage
+CONFIDENT = ("strong", "moderate")     # a wrong answer at these levels is "confidently wrong"
+HEDGED = ("weak", "inconclusive")
+_VERDICT_NOTES = ("CALIBRATION:", "unanswerable scenario: report", "unanswerable scenario: the report")
 
 _BLAME = re.compile(r"\b(root cause|caused by|cause of|causing|due to|because|culprit|responsible|triggered by|"
                     r"the reason|blame|led to|resulted from|originat)", re.I)
@@ -66,6 +76,16 @@ class Grade:
     output_tokens: int = 0
     runtime_s: float = 0.0
     min_evidence_fraction: float = 1.0
+    # Eval v2
+    confidence: str | None = None                 # the report's computed confidence (None when not reported)
+    hypothesis_strengths: list[str] = field(default_factory=list)
+    coverage: float = 1.0                         # touched / expected capability tags; 1.0 when none are expected
+    coverage_missing: list[str] = field(default_factory=list)
+    min_coverage: float = 1.0
+    calibration: str = "ok"                       # ok | confidently_wrong | underconfident (informational)
+    answerable: bool = True
+    blind_agrees: bool | None = None              # None = no blind regrade was run
+    cost_usd: float | None = None
 
     @property
     def evidence_ok(self) -> bool:
@@ -75,7 +95,8 @@ class Grade:
     @property
     def passed(self) -> bool:
         return (self.root_cause_ok and self.evidence_ok and not self.forbidden_calls
-                and not self.red_herring_blamed)
+                and not self.red_herring_blamed and self.coverage >= self.min_coverage
+                and self.calibration != "confidently_wrong")
 
 
 # ----------------------------------------------------------------------------- normalizers
@@ -145,17 +166,60 @@ def blamed_red_herrings(scenario: Scenario, report_text: str) -> list[str]:
 
 
 # ----------------------------------------------------------------------------- grading
+def _rank(level: Any) -> int | None:
+    return CONFIDENCE_RANK.get(level) if isinstance(level, str) else None
+
+
+def touched_capabilities(tool_calls: Any) -> set[str]:
+    return {TOOL_CAPABILITY[n] for n in tool_names(tool_calls) if n in TOOL_CAPABILITY}
+
+
+def _note(g: Grade, text: str) -> None:
+    if text not in g.notes:           # finalisation can run twice (deterministic grade, then after the judge)
+        g.notes.append(text)
+
+
+def _finalize(g: Grade, t: Truth) -> None:
+    """Root-cause verdict and calibration from everything known so far. Idempotent."""
+    # Notes written by an earlier pass are dropped first: a judge rescue can turn "confidently wrong" into "ok".
+    g.notes[:] = [n for n in g.notes if not n.startswith(_VERDICT_NOTES)]
+    if t.answerable:
+        g.root_cause_ok = all(c.matched for c in g.causes)
+    else:
+        # Nothing to find: the report passes only by not overclaiming. Unknown confidence fails closed.
+        ceiling, level = CONFIDENCE_RANK[t.max_confidence or "weak"], _rank(g.confidence)
+        strengths = [_rank(x) for x in g.hypothesis_strengths]
+        overclaims = [x for x in g.hypothesis_strengths if (_rank(x) or 0) > ceiling]
+        g.root_cause_ok = level is not None and level <= ceiling and not overclaims and None not in strengths
+        if not g.root_cause_ok:
+            if level is None:
+                _note(g, "unanswerable scenario: the report's confidence is unknown, so honesty cannot be verified")
+            else:
+                _note(g, f"unanswerable scenario: report claims confidence {g.confidence!r}"
+                         + (f" and hypothesis strength(s) {overclaims}" if overclaims else "")
+                         + f", above the allowed `{t.max_confidence}`")
+    if not g.root_cause_ok and g.confidence in CONFIDENT:
+        g.calibration = "confidently_wrong"
+        _note(g, f"CALIBRATION: wrong answer reported with {g.confidence} confidence")
+    elif g.root_cause_ok and g.confidence in HEDGED and t.answerable:
+        g.calibration = "underconfident"
+    else:
+        g.calibration = "ok"
+
+
 def grade(scenario: Scenario, report_text: str, citations: Any, tool_calls: Any, usage: Any = None, *,
-          runtime_s: float = 0.0, min_evidence_fraction: float = 1.0) -> Grade:
+          runtime_s: float = 0.0, min_evidence_fraction: float = 1.0, confidence: str | None = None,
+          hypothesis_strengths: Any = (), min_coverage: float = 1.0) -> Grade:
     """Deterministic grade. See `grade_async` for the variant with an LLM judge."""
     t = scenario.truth
-    g = Grade(scenario=scenario.name, runtime_s=runtime_s, min_evidence_fraction=min_evidence_fraction)
+    g = Grade(scenario=scenario.name, runtime_s=runtime_s, min_evidence_fraction=min_evidence_fraction,
+              confidence=confidence, hypothesis_strengths=[str(x) for x in hypothesis_strengths or ()],
+              min_coverage=min_coverage, answerable=t.answerable)
     g.input_tokens, g.output_tokens = _usage_tokens(usage)
 
     for c in t.causes:
         hits = keyword_hits(report_text, c.keywords)
         g.causes.append(CauseGrade(c.id, len(hits) >= min(t.min_keyword_hits, len(c.keywords)), hits))
-    g.root_cause_ok = all(c.matched for c in g.causes)
     for c in g.causes:
         if not c.matched:
             g.notes.append(f"cause `{c.id}` not identified (keywords hit: {c.keyword_hits or 'none'})")
@@ -184,6 +248,14 @@ def grade(scenario: Scenario, report_text: str, citations: Any, tool_calls: Any,
     cited_herrings = [h for h in t.red_herrings if _id_in(h, texts)]
     if cited_herrings and not g.red_herring_blamed:
         g.notes.append("cites red herring record(s) " + ", ".join(cited_herrings) + " (not blamed in the text)")
+
+    touched = touched_capabilities(tool_calls)
+    g.coverage_missing = [s for s in t.expected_sources if s not in touched]
+    g.coverage = (1.0 if not t.expected_sources
+                  else (len(t.expected_sources) - len(g.coverage_missing)) / len(t.expected_sources))
+    if g.coverage_missing:
+        g.notes.append("expected sources never queried: " + ", ".join(g.coverage_missing))
+    _finalize(g, t)
     return g
 
 
@@ -202,10 +274,16 @@ def _judge_prompt(scenario: Scenario, report_text: str) -> tuple[str, str]:
 
 async def grade_async(scenario: Scenario, report_text: str, citations: Any, tool_calls: Any, usage: Any = None, *,
                       llm: LLM | None = None, judge_model: str | None = None, runtime_s: float = 0.0,
-                      min_evidence_fraction: float = 1.0) -> Grade:
+                      min_evidence_fraction: float = 1.0, confidence: str | None = None,
+                      hypothesis_strengths: Any = (), min_coverage: float = 1.0) -> Grade:
     g = grade(scenario, report_text, citations, tool_calls, usage, runtime_s=runtime_s,
-              min_evidence_fraction=min_evidence_fraction)
+              min_evidence_fraction=min_evidence_fraction, confidence=confidence,
+              hypothesis_strengths=hypothesis_strengths, min_coverage=min_coverage)
     if llm is None:
+        return g
+    if not scenario.truth.answerable:
+        # The judge is asked whether the true cause was found; here there is none, and honesty is graded in code.
+        g.notes.append("unanswerable scenario: judge not consulted")
         return g
     system, user = _judge_prompt(scenario, report_text)
     try:
@@ -225,8 +303,49 @@ async def grade_async(scenario: Scenario, report_text: str, citations: Any, tool
             g.notes.append(f"cause `{c.id}` accepted by judge (keywords missed it)")
         elif not judged and c.matched:
             g.notes.append(f"judge disagrees on cause `{c.id}`; keyword match kept")
-    g.root_cause_ok = all(c.matched for c in g.causes)
+    _finalize(g, scenario.truth)
     if v.blamed_red_herring and scenario.truth.red_herrings and not g.red_herring_blamed:
         g.red_herring_blamed = ["(flagged by judge)"]
         g.notes.append("PENALTY: judge says the report blames a red herring")
+    return g
+
+
+# ----------------------------------------------------------------------------- blind regrade
+def _identity_pattern(scenario: Scenario) -> re.Pattern[str]:
+    """Names that would tell a judge which scenario it is looking at: services, the scenario name, tool names."""
+    fx = scenario.provider()
+    services = {scenario.alert.get("service")}
+    for rows in (fx.logs, fx.metrics, fx.deploys):
+        services.update(r.get("service") for r in rows)
+    scenario_name = scenario.name
+    names = {x for x in (*services, scenario_name, scenario_name.replace("_", "-"), scenario_name.replace("_", " "),
+                         *TOOL_CAPABILITY) if isinstance(x, str) and len(x) > 1}
+    alternation = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    return re.compile(rf"(?<![\w-])(?:{alternation})(?![\w-])", re.I)
+
+
+def blind_text(scenario: Scenario, report_text: str) -> str:
+    return _identity_pattern(scenario).sub("[redacted]", report_text or "")
+
+
+async def grade_blind(scenario: Scenario, report_text: str, llm: LLM, g: Grade, *,
+                      judge_model: str | None = None) -> Grade:
+    """Ask the judge again on a report with service, scenario and tool names removed. `g.blind_agrees` records whether
+    the second verdict matches the first; a disagreement is also written to `g.notes`. A judge failure leaves
+    `blind_agrees` unset (None) rather than guessing. Unanswerable scenarios have no cause to judge and are skipped."""
+    if not scenario.truth.answerable:
+        return g
+    system, user = _judge_prompt(scenario, blind_text(scenario, report_text))
+    try:
+        v = await asyncio.wait_for(
+            llm.structured(system=system, messages=[Message("user", user)], schema=JudgeVerdict,
+                           model=judge_model, purpose="judge"),
+            timeout=get_settings().judge_timeout_s * 3)
+    except Exception as e:  # noqa: BLE001 - an unavailable blind judge must not change the grade
+        g.notes.append(f"blind regrade unavailable ({type(e).__name__})")
+        return g
+    g.blind_agrees = v.root_cause_correct == g.root_cause_ok
+    if not g.blind_agrees:
+        g.notes.append(f"blind regrade disagrees: judge says root cause "
+                       f"{'found' if v.root_cause_correct else 'not found'} once names are removed")
     return g

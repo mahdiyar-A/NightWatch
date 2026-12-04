@@ -24,6 +24,7 @@ from .lab import load_scenario
 from .liveness import (EvidenceReplayGateway, InvestigationStopped, ProgressTracker,
                        mark_run_failed, request_continuation, run_watched, sweeper_loop)
 from .llm.factory import build_llm
+from .llm.metered import MeteredLLM
 from .providers.fixtures import FixtureProvider
 from .safety import check_input, redact_obj, wrap_untrusted
 
@@ -107,6 +108,7 @@ class NightWatch:
             else:
                 llm = self.llm_factory(self.settings)
             # Real read-only adapters (Prometheus/Loki/Kubernetes/GitHub) win where configured; fixtures cover the rest.
+            llm = meter = MeteredLLM(llm)
             registry = build_registry_from_env(self.settings, FixtureProvider.for_scenario(self.settings.fixtures_dir, scenario_name))
             gateway = Gateway(registry, llm, self.db, self.settings, journal=self.journal)
             if request.get('_prior') is not None:
@@ -114,6 +116,7 @@ class NightWatch:
             tracker = ProgressTracker(self.settings)
             env = AgentEnv(self.db, self.journal, llm, gateway, self.roles, self.settings, run_id, incident_id, request.get('org', self.settings.org), tracker)
             report = await run_watched(run_investigation(env, wrap_untrusted(text), request.get('severity'), request.get('services', [])), db=self.db, settings=self.settings, run_id=run_id, tracker=tracker)
+            await self.journal.append(run_id, 'llm.usage', {'input_tokens': meter.usage.input_tokens, 'output_tokens': meter.usage.output_tokens})
             data = report.to_dict()
             data['markdown'] = report.to_markdown()
             if request.get('_previous'):

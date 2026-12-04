@@ -105,7 +105,9 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = ''):
                 raise RuntimeError(f"investigation ended {row['status']}")
             calls = await nw.db.fetch('SELECT tool AS name, args, mutates FROM tool_calls WHERE incident_id=$1', incident_id)
             findings = await nw.db.fetch('SELECT f.citations FROM findings f JOIN runs r ON r.id=f.run_id WHERE r.incident_id=$1', incident_id)
-            return Investigation(row['report']['markdown'], [c for f in findings for c in f['citations']], [dict(c) for c in calls])
+            tok = await nw.db.fetch("SELECT payload FROM run_events e JOIN runs r ON r.id=e.run_id WHERE r.incident_id=$1 AND e.kind='llm.usage'", incident_id)
+            usage = {'input_tokens': sum(t['payload'].get('input_tokens', 0) for t in tok), 'output_tokens': sum(t['payload'].get('output_tokens', 0) for t in tok)}
+            return Investigation(row['report']['markdown'], [c for f in findings for c in f['citations']], [dict(c) for c in calls], usage)
         try:
             rows = await run_lab(investigate, load_all(nw.settings.fixtures_dir), runs)
             model = 'scripted' if mode == 'scripted' else f'{nw.settings.llm_provider} / {nw.settings.model_investigator}'

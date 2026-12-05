@@ -1,7 +1,8 @@
 # Model fleet for the capability-aware router (MODELS_CONFIG=models.yaml).
 # `tier` is the highest job class a model is trusted with: light < standard < heavy.
 # Tiers are starting hypotheses: the fault lab measures them and the startup probe caps any model that cannot do
-# forced tool calling. Entries whose api_key_env is unset are skipped.
+# forced tool calling. Entries whose api_key_env is unset are skipped. Only free-tier models are listed:
+# OpenRouter entries must be `:free` ids (the loader refuses paid ones unless `allow_paid: true`).
 models:
   - name: groq-light             # summaries and the safety judge
     base_url: https://api.groq.com/openai/v1
@@ -21,9 +22,33 @@ models:
     model: openai/gpt-oss-120b
     tier: heavy
     cost: 3.0
-  - name: openrouter-open        # optional second provider for rate-limit headroom and resilience
+  - name: gemini-light
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    model: gemini-3.5-flash-lite
+    tier: light
+    cost: 0.3
+  - name: gemini-standard
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    model: gemini-3.5-flash
+    tier: standard
+    cost: 1.2
+  - name: gemini-heavy
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    model: gemini-3.1-pro-preview
+    tier: heavy
+    cost: 3.5
+  - name: openrouter-standard    # second provider for rate-limit headroom and resilience (free models only)
     base_url: https://openrouter.ai/api/v1
     api_key_env: OPENROUTER_API_KEY
-    model: openai/gpt-oss-120b
+    model: google/gemma-4-31b-it:free
+    tier: standard
+    cost: 1.1
+  - name: openrouter-heavy
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
     tier: heavy
-    cost: 3.0
+    cost: 3.2

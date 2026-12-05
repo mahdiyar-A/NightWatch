@@ -179,7 +179,7 @@ class ModelRouter:
                                                          "required": ["value"]})
         out = []
         for p in self.profiles:
-            ok, why = False, ""
+            ok, why, transient = False, "", False
             try:
                 r = await p.llm.complete(system="You must call the echo tool.", tools=[tool], model=p.model_id,
                                          messages=[Message("user", "Call echo with value 7.")], max_tokens=200,
@@ -188,9 +188,12 @@ class ModelRouter:
                 why = "" if ok else "did not produce a correct echo(7) call"
             except Exception as e:  # noqa: BLE001 - a probe must never raise
                 why = f"{type(e).__name__}: {e}"
-                p.unhealthy_until = self.clock() + 300.0   # unreachable (e.g. Ollama not running): stop trying for a while
-            p.supports_tools = ok
-            if not ok and p.tier > Tier.LIGHT:
+                # A rate limit or brief outage says nothing about capability: keep the declared tier, rest the model
+                # briefly. Any other error (unreachable host, bad request) benches it for longer.
+                transient = bool(getattr(e, "retryable", False))
+                p.unhealthy_until = self.clock() + (60.0 if transient else 300.0)
+            p.supports_tools = ok or transient
+            if not ok and not transient and p.tier > Tier.LIGHT:
                 log.warning("model %s failed the tool-call probe (%s); capped to light, tool-free jobs", p.name, why)
                 p.tier = Tier.LIGHT
             out.append({"model": p.name, "tools_ok": ok, "detail": why})
@@ -220,6 +223,13 @@ def load_router(path: str) -> ModelRouter:
         key = os.getenv(m["api_key_env"], "") if m.get("api_key_env") else ""
         if m.get("api_key_env") and not key:
             log.warning("model %s skipped: env %s is not set", m.get("name"), m["api_key_env"])
+            continue
+        # Spend guard: OpenRouter bills per token unless the model id ends in `:free`. A paid model needs an
+        # explicit `allow_paid: true` in the config, so a typo or a copied id can never spend money silently.
+        if "openrouter.ai" in m.get("base_url", "") and not str(m.get("model", "")).endswith(":free") \
+                and not m.get("allow_paid"):
+            log.warning("model %s skipped: OpenRouter model %s is not a :free model (set allow_paid: true to use it)",
+                        m.get("name"), m.get("model"))
             continue
         if m.get("provider", "openai") == "anthropic":
             from .anthropic_llm import AnthropicLLM

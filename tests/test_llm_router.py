@@ -91,3 +91,12 @@ async def test_circuit_breaker_stops_sending_traffic_to_a_failing_model():
     assert len(ps[1].llm.calls) == before                     # skipped while the breaker is open
     now[0] += 61
     assert ps[1].healthy(now[0])
+
+
+async def test_probe_rate_limit_keeps_declared_tier():
+    limited = FakeLLM(responder=lambda r: (_ for _ in ()).throw(LLMError("429 slow down", retryable=True)))
+    ps = profiles(mid=limited)
+    r = ModelRouter(ps)
+    await r.probe()
+    assert ps[1].tier == Tier.STANDARD and ps[1].supports_tools           # a rate limit is not a capability verdict
+    assert not ps[1].healthy(r.clock())                                    # but it is rested briefly

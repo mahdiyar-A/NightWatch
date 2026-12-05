@@ -23,7 +23,9 @@ signal, what changed from the healthy baseline, and which signal is cause rather
 
 ## Citation rule
 Cite the `id` of every record your conclusion depends on, copied exactly from tool results
-(for example a log record id or a metric series id). Never invent or abbreviate an id.
+(for example a log record id or a metric series id). Never invent or abbreviate an id. A metric series
+that shows the breach, spike or change is evidence in its own right: when you queried metrics and a series
+supports your conclusion, cite its series id as well as the log ids, not only the logs.
 
 ## Strength rubric
 - strong: a direct signal (error message, exit reason, metric breach) with ids, timing that matches the alert, and no competing explanation left open.

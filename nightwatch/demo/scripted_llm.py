@@ -44,7 +44,7 @@ class ScriptedLLM:
             citations = [c for c in truth.required_evidence if c in text]
             causes = [c.root_cause for c in truth.causes]
             return schema.model_validate({"wants_follow_up": False,
-                "summary": " ".join([truth.root_cause, *causes]),
+                "summary": " ".join(dict.fromkeys([truth.root_cause, *causes])) + ".",   # each cause once
                 "hypotheses": [{"statement": cause, "supporting_agents": ["sa_signal_analyst", "sa_change_analyst", "sa_state_inspector"],
                                   "citations": citations, "reasoning": "The retrieved incident records support this cause."} for cause in causes],
                 "timeline": [{"when": self.scenario.fired_at.isoformat(), "event": "Alert fired after the observed changes."}],

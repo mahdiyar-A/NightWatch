@@ -76,3 +76,14 @@ async def test_effects_lost_to_a_crash_after_commit_are_backfilled(db, fixtures_
     assert await db.fetchval("SELECT count(*) FROM effects WHERE incident_id=$1", res.incident_id) == 2
     await nw._backfill_effects()                                                        # idempotent
     assert await db.fetchval("SELECT count(*) FROM effects WHERE incident_id=$1", res.incident_id) == 2
+
+
+async def test_human_resolution_clears_the_needs_human_flag(db):
+    ex = EffectExecutor(db, [SlackEffects(WebhookLikeSlack())])
+    e = await ex.create_effect(7, "slack", {"channel": "c"}, {"channel": "c", "text": "t"}, incident_id=7, stable_target="nh")
+    await ex.authorize(e.delivery_id, "t")
+    await db.execute("UPDATE effects SET outcome='unknown', dispatch='started', evidence=$2 WHERE delivery_id=$1",
+                     e.delivery_id, {"needs_human": True})
+    row = await ex.resolve(e.delivery_id, True, "checked Slack by hand: it landed")
+    assert row.outcome == "succeeded"
+    assert (await db.fetchval("SELECT evidence->>'needs_human' FROM effects WHERE delivery_id=$1", e.delivery_id)) == "false"

@@ -267,7 +267,7 @@ class Ledger:
         rec = await self.db.fetchrow(
             f"""UPDATE effects SET outcome=$2, dispatch='completed',
                        due_at = CASE WHEN $2 = 'rejected' THEN clock_timestamp() ELSE NULL END,
-                       evidence = evidence || jsonb_build_object('human_resolution', $3::text),
+                       evidence = evidence || jsonb_build_object('human_resolution', $3::text, 'needs_human', false),
                        updated_at=clock_timestamp()
                 WHERE delivery_id=$1 AND outcome IN ('unknown','rejected','accepted') RETURNING {_COLS}""",
             did, Outcome.SUCCEEDED if landed else Outcome.REJECTED, note)

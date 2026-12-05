@@ -111,9 +111,13 @@ function grid(rows) {
 function labRows(label, res) {
   if (!res) return null;
   const t = res.totals || {};
+  const meta = res.meta || {};
+  const scored = t.graded ?? t.runs;
+  const model = meta.mode === 'real' ? 'open-model fleet' : (meta.model === 'scripted' ? 'recorded replay' : (meta.model ?? 'unknown'));
+  const date = meta.date_utc ?? (meta.dates_utc || []).slice(-1)[0] ?? '';
   return {
-    run: label, model: res.meta?.model ?? 'unknown', passed: `${t.passed ?? '?'} of ${t.runs ?? '?'}`,
-    pass_at_1: t.pass_at_1 ?? '', confidently_wrong: t.confidently_wrong ?? '', date: res.meta?.date_utc ?? '',
+    run: label, model, passed: `${t.passed ?? '?'} of ${scored ?? '?'}`,
+    pass_at_1: t.pass_at_1 ?? '', confidently_wrong: t.confidently_wrong ?? '', date,
   };
 }
 
@@ -125,7 +129,7 @@ function proofPanel() {
     grid([labRows('direct', s.direct), labRows('wire', s.wire)].filter(Boolean)),
     proof.real ? [el('h4', 'Lab results: live models'), grid([labRows('real', proof.real)])] : null,
     el('h4', 'Crash recovery'), grid(proof.chaos),
-    el('h4', 'Load test'), proof.soak ? kv(proof.soak) : empty('No load test results.'));
+    el('h4', 'Load test'), proof.soak ? kv({ ...proof.soak, model: String(proof.soak.model || '').replace(/ \(.*\)$/, '') }) : empty('No load test results.'));
 }
 
 export function render(data, ctx) {

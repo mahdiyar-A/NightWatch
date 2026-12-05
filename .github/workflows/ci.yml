@@ -60,3 +60,29 @@ jobs:
           path: |
             lab/current.*.json
             lab/RESULTS.ci*.md
+  docker-smoke:
+    # Proves the deployable artifact: the built image boots against Postgres, serves /healthz and finishes an investigation.
+    runs-on: ubuntu-latest
+    needs: test
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: nightwatch, POSTGRES_DB: nightwatch }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nightwatch .
+      - run: |
+          docker run -d --name nw --network host -e PORT=8080 \
+            -e DATABASE_URL=postgresql://postgres:nightwatch@localhost:5432/nightwatch nightwatch
+          for i in $(seq 1 60); do curl -fs localhost:8080/healthz && break; sleep 2; done
+          curl -fs -X POST localhost:8080/api/replay/oom_killed
+          for i in $(seq 1 60); do
+            s=$(curl -fs localhost:8080/api/incidents | python3 -c 'import sys,json; d=json.load(sys.stdin); d=d.get("incidents", d) if isinstance(d, dict) else d; print(d[0]["status"] if d else "")')
+            [ "$s" = "investigated" ] && echo "investigated" && exit 0
+            sleep 2
+          done
+          docker logs nw
+          exit 1

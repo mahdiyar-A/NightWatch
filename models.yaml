@@ -1,21 +1,27 @@
-# Model fleet for the capability-aware router. Copy to models.yaml and set MODELS_CONFIG=models.yaml.
+# Model fleet for the capability-aware router (MODELS_CONFIG=models.yaml).
 # `tier` is the highest job class a model is trusted with: light < standard < heavy.
-# The tiers below are starting hypotheses: the fault lab measures them (nightwatch lab run) and the
-# startup probe caps any model that cannot do forced tool calling. Models whose api_key_env is unset are skipped.
-# Model ids are examples; check each provider's current catalogue.
+# Tiers are starting hypotheses: the fault lab measures them and the startup probe caps any model that cannot do
+# forced tool calling. Entries whose api_key_env is unset are skipped.
 models:
-  - name: local-small            # runs on a laptop CPU/GPU via Ollama: cheap, private, fine for summaries and the judge
-    base_url: http://localhost:11434/v1
-    model: qwen2.5:7b-instruct
-    tier: light
-    cost: 0.1
-  - name: open-70b               # open-weight 70B-class model on a hosted free/cheap tier (Groq, OpenRouter, Together, ...)
+  - name: groq-light             # summaries and the safety judge
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
-    model: llama-3.3-70b-versatile
+    model: openai/gpt-oss-20b
+    tier: light
+    cost: 0.2
+  - name: groq-standard          # tool-using investigation and triage
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: qwen/qwen3.8-27b
     tier: standard
     cost: 1.0
-  - name: open-frontier          # large open-weight reasoning model (e.g. Amazon Ergo, gpt-oss) behind any OpenAI-compatible host
+  - name: groq-heavy             # cross-evidence synthesis and escalations
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: openai/gpt-oss-120b
+    tier: heavy
+    cost: 3.0
+  - name: openrouter-open        # optional second provider for rate-limit headroom and resilience
     base_url: https://openrouter.ai/api/v1
     api_key_env: OPENROUTER_API_KEY
     model: openai/gpt-oss-120b

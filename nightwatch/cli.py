@@ -226,3 +226,12 @@ def soak(n: int = 200, dupes: int = 30, kill: bool = True):
     Path('soak/RESULTS.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     typer.echo(json.dumps(report, indent=2))
     raise typer.Exit(0 if report['ok'] else 1)
+
+
+@lab.command('merge')
+def lab_merge(inputs: list[str], out_json: str = 'lab/results.json', out_md: str = 'lab/RESULTS.md'):
+    """Combine real-model lab runs (JSON from `lab run --json`) into the published results files."""
+    from .lab.merge import write
+    m = write(inputs, out_json, out_md)
+    t = m['totals']
+    typer.echo(f"{t['attempts']} attempts, {t['graded']} graded, {t['passed']} passed, {t['ungraded']} not graded -> {out_json}, {out_md}")

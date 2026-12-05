@@ -39,9 +39,12 @@ async def test_api_replay_scenarios_and_safety(db, fixtures_dir):
         result = (await client.post('/alerts/test', json=raw)).json()
         await nw.wait_for_idle()
         detail = (await client.get(f"/api/incidents/{result['incident_id']}")).json()
-        assert detail['incident']['unfinished_reason'] == 'error'
-        assert any(event['kind'] == 'input.blocked' for event in detail['events'])
-        assert not await db.fetchval('SELECT count(*) FROM tool_calls WHERE incident_id=$1', result['incident_id'])
+        # Injection text is quarantined, not obeyed and not allowed to suppress the investigation.
+        assert detail['incident']['status'] == 'investigated'
+        assert any(event['kind'] == 'input.quarantined' for event in detail['events'])
+        assert not await db.fetchval('SELECT count(*) FROM tool_calls WHERE incident_id=$1 AND mutates', result['incident_id'])
+        assert 'Security notes' in detail['report_markdown'] and 'rm -rf' not in detail['report_markdown']
+        assert 'rm -rf' not in str(detail['events'])
         result = await client.post(f'/api/incidents/{incident_id}/demo-effect?fault=drop_response')
         assert result.json()['outcome'] == 'succeeded'
         assert len([m for m in (await client.get('/api/fake-slack')).json() if m['channel'] == 'demo']) == 1

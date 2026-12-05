@@ -219,10 +219,17 @@ class NightWatch:
             # every continuation of a report that merely quotes suspicious text fail, so only the alerts are scanned.
             scanned = '' if request.get('_prior') is not None else text
             rail = check_input(scanned + '\n' + json.dumps([r['payload'] for r in payloads], default=str, ensure_ascii=False))
+            quarantine = None
             if not rail.allowed:
-                await self.journal.append(run_id, 'input.blocked', {'rule_id': rail.rule_id})
-                await mark_run_failed(self.db, run_id, 'error', rail.rule_id)
-                return
+                # Quarantine, don't abort: failing the whole run would let anyone suppress the investigation of a real
+                # outage by putting injection text in an alert. The suspicious text never reaches a model; the run
+                # continues from the structured fields (service, severity) with read-only tools, and says so.
+                quarantine = rail.rule_id
+                await self.journal.append(run_id, 'input.quarantined', {'rule_id': rail.rule_id})
+                text = ('The alert text was withheld because it matched the input check (' + rail.rule_id + '): it read '
+                        'like instructions to the model, not like an incident description. Investigate from the '
+                        'structured fields only (service(s): ' + ', '.join(request.get('services') or ['unknown'])
+                        + '; severity: ' + str(request.get('severity')) + ').')
             if self.settings.scripted:
                 from .demo import ScriptedLLM
                 llm = ScriptedLLM(load_scenario(self.settings.fixtures_dir, scenario_name))
@@ -248,6 +255,10 @@ class NightWatch:
             await self.journal.append(run_id, 'llm.usage', {'input_tokens': meter.usage.input_tokens, 'output_tokens': meter.usage.output_tokens})
             data = report.to_dict()
             data['markdown'] = report.to_markdown()
+            if quarantine:
+                note = 'Alert text was withheld by the input check (rule ' + quarantine + '); the investigation used only the structured fields.'
+                data['security_notes'] = [*(data.get('security_notes') or []), note]
+                data['markdown'] += '\n\n## Security notes\n\n- ' + note if '## Security notes' not in data['markdown'] else '\n- ' + note
             if request.get('_previous'):
                 data['markdown'] = request['_previous'] + '\n\n## Continuation\n\n' + data['markdown']
             data = redact_obj(data)

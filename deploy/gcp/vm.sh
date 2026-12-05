@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One free VM on Google Cloud (e2-micro, Always Free in us-central1/us-east1/us-west1) running the app and Postgres together.
+# One free VM on Google Cloud (e2-micro, Always Free in us-central1/us-east1/us-west1) running the app and Postgres together,
+# published over HTTPS through a free Cloudflare tunnel (no domain, no open web port on the VM).
 #   usage: deploy/gcp/vm.sh <gcp-project-id>        (run from the repo root; needs a .env with POSTGRES_PASSWORD and the model keys)
 set -euo pipefail
 PROJECT="${1:?usage: vm.sh <gcp-project-id>}"
@@ -28,15 +29,17 @@ if ! swapon --show | grep -q swapfile; then   # 1 GB of RAM is tight for the app
 fi
 touch /var/lib/nightwatch-ready'
 
-gcloud compute firewall-rules describe nightwatch-web >/dev/null 2>&1 || \
-gcloud compute firewall-rules create nightwatch-web --allow tcp:8080 --target-tags nightwatch
-
 echo "waiting for the VM to finish installing Docker..."
 until gcloud compute ssh "$NAME" --zone "$ZONE" --command "test -f /var/lib/nightwatch-ready" >/dev/null 2>&1; do sleep 10; done
 
 gcloud compute ssh "$NAME" --zone "$ZONE" --command "sudo rm -rf /opt/nightwatch && sudo git clone --depth 1 $REPO /opt/nightwatch && sudo chown -R \$USER /opt/nightwatch"
 gcloud compute scp .env "$NAME:/opt/nightwatch/.env" --zone "$ZONE"
-gcloud compute ssh "$NAME" --zone "$ZONE" --command "cd /opt/nightwatch && sudo docker-compose -f docker-compose.prod.yml --env-file .env up -d --build"
+gcloud compute ssh "$NAME" --zone "$ZONE" --command "cd /opt/nightwatch && sudo docker-compose -f docker-compose.prod.yml --profile tunnel --env-file .env up -d --build"
 
-IP="$(gcloud compute instances describe "$NAME" --zone "$ZONE" --format 'get(networkInterfaces[0].accessConfigs[0].natIP)')"
-echo "live at http://$IP:8080"
+echo "waiting for the https address..."
+for _ in $(seq 1 30); do
+  URL="$(gcloud compute ssh "$NAME" --zone "$ZONE" --command "sudo docker logs nightwatch_tunnel_1 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1" 2>/dev/null || true)"
+  [ -n "$URL" ] && break
+  sleep 5
+done
+echo "live at ${URL:-<not ready: run 'sudo docker logs nightwatch_tunnel_1' on the VM>}"

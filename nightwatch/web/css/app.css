@@ -1,0 +1,256 @@
+/* The Watch Log: a watchman's logbook on warm paper. Light theme only.
+   One accent (lantern amber), brick for "blocked", slate for "unknown". No other hues.
+   Severity is ink weight and line thickness, never a coloured pill. */
+:root {
+  --paper: #F6F3EC;
+  --paper-deep: #ECE6D9;
+  --ink: #1F2B3D;
+  --ink-soft: #4B5566;
+  --rule: #CBC3B3;          /* hairlines only, never text */
+  --amber: #D9962B;         /* flame fill only, never text */
+  --amber-text: #8A5600;
+  --brick: #9A3A2C;
+  --slate: #4D6070;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --beat: 5s;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body { margin: 0 auto; max-width: 1120px; padding: 0 1.5rem 3rem; font: 17px/1.55 var(--serif); }
+.mono, code, pre, time { font-family: var(--mono); font-size: 0.82em; }
+a { color: var(--ink); text-underline-offset: 3px; }
+h1, h2, h3, h4 { font-weight: 600; line-height: 1.2; margin: 1.4rem 0 0.5rem; }
+h2 { font-size: 1.7rem; }
+h3 { font-size: 1.2rem; }
+h4 { font-size: 1rem; letter-spacing: 0.02em; }
+:focus-visible { outline: 2px solid var(--amber-text); outline-offset: 2px; }
+main:focus { outline: none; }   /* main takes focus on navigation only so screen readers start there */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: 0.4rem; }
+
+/* ------------------------------------------------------------------ masthead, nav, notice */
+.mast { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 1.6rem 0 0.8rem; border-bottom: 3px double var(--ink); }
+.mast h1 { font-size: 2.3rem; margin: 0; letter-spacing: 0.01em; }
+.eyebrow { margin: 0; letter-spacing: 0.25em; text-transform: uppercase; color: var(--ink-soft); }
+.motto { margin: 0.2rem 0 0; font-style: italic; color: var(--ink-soft); }
+.mast-side { text-align: right; }
+.mast-side p { margin: 0 0 0.4rem; color: var(--ink-soft); }
+nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); }
+nav a { text-decoration: none; padding: 0.15rem 0; border-bottom: 2px solid transparent; }
+nav a[aria-current="page"] { border-bottom-color: var(--ink); font-weight: 600; }
+.notice { margin: 0.8rem 0 0; padding: 0.5rem 0.8rem; border-left: 4px solid var(--amber); background: var(--paper-deep); color: var(--amber-text); font-family: var(--mono); font-size: 0.85rem; }
+footer { margin-top: 3rem; padding-top: 0.8rem; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 0.9rem; }
+
+/* ------------------------------------------------------------------ controls */
+button, .button {
+  font: inherit; font-size: 0.92rem; color: var(--ink); background: var(--paper); border: 1px solid var(--ink);
+  border-radius: 2px; padding: 0.3rem 0.75rem; cursor: pointer; text-decoration: none; display: inline-block;
+}
+button:hover, .button:hover { background: var(--paper-deep); }
+button:disabled { opacity: 0.6; cursor: wait; }
+button.link { border: 0; padding: 0 0.2rem; text-decoration: underline; background: none; font-size: 0.8rem; }
+button.confirm { border-width: 2px; font-weight: 600; }
+.toggle { border: 0; background: none; padding: 0.1rem 0.4rem; color: var(--ink-soft); }
+.toggle[aria-pressed="true"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; }
+.toggle[aria-pressed="false"] { text-decoration: line-through; }
+.toggle.choice[aria-pressed="false"] { text-decoration: none; }
+input, select, textarea { font: inherit; font-size: 0.92rem; color: var(--ink); background: #FFFDF8; border: 1px solid var(--ink-soft); border-radius: 2px; padding: 0.25rem 0.4rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0; }
+.said { min-height: 1.2em; margin: 0.3rem 0; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-soft); }
+.empty { font-style: italic; color: var(--ink-soft); }
+.lede { color: var(--ink-soft); margin-top: 0; }
+.tag { font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid currentColor; padding: 0 0.3em; margin-left: 0.5em; }
+.filters { font-size: 0.92rem; }
+
+/* ------------------------------------------------------------------ time rule */
+.rule-wrap { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: end; margin: 1.2rem 0 0.4rem; }
+.rule-caption { font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--ink-soft); }
+.rule { position: relative; height: 30px; margin-right: 2.6rem; border-bottom: 1px solid var(--ink); }
+.tick { position: absolute; bottom: 0; width: 1px; height: 6px; background: var(--ink); }
+.tick-label { position: absolute; bottom: 8px; left: 2px; font-family: var(--mono); font-size: 0.65rem; color: var(--ink-soft); }
+.mark { position: absolute; bottom: 0; width: 2px; background: var(--ink); }
+.mark.w1 { height: 6px; width: 1px; } .mark.w2 { height: 10px; } .mark.w3 { height: 14px; } .mark.w4 { height: 19px; width: 3px; }
+.mark.k-muted { background: var(--ink-soft); opacity: 0.5; }
+.mark.k-unknown { background: var(--slate); width: 4px; }
+.now { position: absolute; bottom: -4px; width: 3px; height: 24px; margin-left: -3px; background: var(--amber); }
+
+/* ------------------------------------------------------------------ the log (Watch, Gate) */
+.log { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--rule); }
+.entry { display: grid; grid-template-columns: 6.2rem 1fr; gap: 1rem; padding: 0.8rem 0 0.8rem 0.8rem; border-top: 1px solid var(--rule); border-left: 1px solid var(--ink); }
+.entry.sev-critical { border-left-width: 5px; } .entry.sev-high { border-left-width: 3px; } .entry.sev-medium { border-left-width: 2px; }
+.entry.sev-critical .entry-title { font-weight: 700; } .entry.sev-low .entry-title, .entry.sev-info .entry-title { font-weight: 400; }
+.margin { display: flex; flex-direction: column; color: var(--ink-soft); }
+.margin .id { font-size: 0.72rem; }
+.entry-title { margin: 0; font-size: 1.1rem; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; }
+.status-word { font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); font-weight: 400; }
+.meta { margin: 0.1rem 0; color: var(--ink-soft); }
+.line { margin: 0.25rem 0; }
+.line .cause { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.conf { color: var(--ink-soft); font-style: italic; }
+.stopped strong, .line.stopped strong { font-family: var(--mono); font-size: 0.88rem; }
+.entry-marks { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; margin-top: 0.4rem; }
+.entry.suppressed { opacity: 0.72; border-left-style: dotted; }
+.entry.suppressed .entry-title { font-weight: 400; font-style: italic; }
+.gate-reason { margin: 0.25rem 0; }
+.gate-word { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; border: 1px solid var(--ink); padding: 0 0.35em; margin-right: 0.4em; }
+
+/* ------------------------------------------------------------------ glyphs (shape carries the meaning) */
+.glyph { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--ink); stroke-width: 1.4; vertical-align: -2px; overflow: visible; }
+.glyph .solid { fill: var(--ink); }
+.glyph .on-solid { stroke: var(--paper); stroke-width: 1.6; }
+.glyph .paper { fill: var(--paper); }
+.dotted { stroke-dasharray: 1.4 1.6; }
+.dashed { stroke-dasharray: 3 2; }
+.thick { stroke-width: 2.2; }
+.m-brick { stroke: var(--brick); }
+.glyph .smudge { fill: var(--slate); fill-opacity: 0.3; stroke: var(--slate); stroke-dasharray: 2 1.5; filter: blur(0.35px); }
+.glyph-text { font: 10px var(--mono); fill: var(--ink); stroke: none; text-anchor: middle; }
+
+/* ------------------------------------------------------------------ three-pin ledger strip */
+.strip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.25rem 0.5rem; border: 1px solid var(--rule); background: var(--paper); }
+.strip-kind { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.pins { display: inline-flex; }
+.pin { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; border-left: 1px solid var(--rule); }
+.pin-label { font-family: var(--mono); font-size: 0.6rem; text-transform: uppercase; color: var(--ink-soft); }
+.pin-word { font-family: var(--mono); font-size: 0.78rem; }
+.pin-rejected .pin-word, .pin-revoked .pin-word { color: var(--brick); }
+.pin-unknown .pin-word { color: var(--slate); font-weight: 700; }
+.pin-accepted .pin-word { font-style: italic; }
+.strip.is-unknown { border: 2px dashed var(--slate); background: var(--paper-deep); }
+.unknown-line { flex-basis: 100%; margin: 0.2rem 0 0; color: var(--slate); font-weight: 600; }
+.unknown-line .glyph { margin-right: 0.35rem; }
+.strip .retry, .strip .cta, .strip .history { flex-basis: 100%; margin: 0.15rem 0; font-size: 0.88rem; }
+.strip .cta { font-weight: 600; }
+.history { padding-left: 1.1rem; color: var(--ink-soft); }
+.stamp code { background: var(--paper-deep); padding: 0.05rem 0.3rem; font-size: 0.72rem; word-break: break-all; }
+.effects .strip, .alarm .strip { display: flex; margin: 0.5rem 0; }
+
+/* ------------------------------------------------------------------ lantern */
+.lantern-box { display: flex; gap: 0.8rem; align-items: center; }
+.lantern { width: 54px; height: 60px; flex: none; }
+.lantern-small .lantern { width: 18px; height: 20px; vertical-align: -4px; }
+.lantern .frame { stroke: var(--ink); stroke-width: 2; fill: none; }
+.lantern .ring { stroke: var(--ink); stroke-width: 2; fill: var(--paper-deep); }
+.lantern .hollow-ring { fill: none; stroke: var(--ink-soft); stroke-dasharray: 5 3; }
+.lantern .flame { fill: var(--amber); stroke: var(--amber-text); stroke-width: 1; transform-box: fill-box; transform-origin: 50% 100%; }
+.l-burning .flame { animation: beat var(--beat) ease-in-out infinite; }
+.l-late .flame { transform: scale(0.55); animation: flicker 0.9s steps(3) infinite; }
+.l-rested .flame { fill: none; stroke-dasharray: 2 2; }
+@keyframes beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.85); } }
+@keyframes flicker { 0% { opacity: 0.9; transform: scale(0.55); } 50% { opacity: 0.35; transform: scale(0.45) skewX(6deg); } 100% { opacity: 0.8; transform: scale(0.5) skewX(-5deg); } }
+@media (prefers-reduced-motion: reduce) { .lantern .flame { animation: none !important; } }
+.lantern-words { display: flex; flex-direction: column; }
+.caption { font-family: var(--mono); font-size: 0.78rem; color: var(--amber-text); }
+
+/* ------------------------------------------------------------------ rounds */
+.rounds { width: 100%; height: auto; display: block; overflow: visible; }
+.rounds.mini { width: 120px; }
+.rounds.vertical { max-width: 520px; }
+.rounds .track { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.rounds .track.running { stroke-dasharray: 5 4; }
+.rounds .solid { fill: var(--ink); stroke: var(--ink); }
+.rounds .hollow { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; }
+.rounds .knot { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.rounds .bar { stroke: var(--ink); stroke-width: 3; }
+.rounds .err { stroke: var(--brick); stroke-width: 2; }
+.rounds .fray { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.rounds .tip { fill: var(--paper); stroke: var(--ink); stroke-dasharray: 2 2; }
+.rounds .cached { font: 700 12px var(--mono); fill: var(--ink); text-anchor: middle; }
+.rounds .gap { fill: var(--paper); stroke: none; }
+.rounds .lane-label { font: 14px var(--serif); fill: var(--ink); }
+.rounds .end-word { font: 11.5px var(--mono); fill: var(--ink-soft); }
+.rounds .end { text-anchor: end; } .rounds .mid { text-anchor: middle; }
+.rounds .st-timeout .end-word, .rounds .st-failed .end-word, .rounds .st-cancelled .end-word { font-style: italic; fill: var(--ink); }
+.seal { display: inline-flex; align-items: center; gap: 0.25rem; font-family: var(--mono); font-size: 0.75rem; }
+
+/* ------------------------------------------------------------------ entry */
+.back { margin: 1rem 0 0; font-size: 0.9rem; }
+.state-block { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; padding: 0.8rem 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.state-words { flex: 1; min-width: 260px; }
+.state-words p { margin: 0.15rem 0; }
+.note input { width: 14rem; max-width: 100%; }
+.alarm { border: 2px dashed var(--slate); padding: 0.4rem 1rem 0.8rem; margin: 1rem 0; }
+.alarm h3 { color: var(--slate); margin-top: 0.4rem; }
+.summary { font-size: 1.22rem; line-height: 1.5; margin: 0.4rem 0; }
+.confidence { color: var(--ink-soft); }
+.ruled-out { font-size: 1.12rem; padding-left: 1.2rem; }
+.ruled-out s { text-decoration-thickness: 1.5px; }
+.ruled-out .plain { list-style: none; font-style: italic; color: var(--ink-soft); }
+.untrusted { border-left: 4px double var(--ink); padding-left: 0.8rem; font-size: 0.92rem; }
+.full-report, .journal { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: 0.5rem; }
+summary { cursor: pointer; font-weight: 600; }
+.md h3, .md h4, .md h5, .md h6 { font-size: 1rem; }
+.md-sub { color: var(--ink-soft); font-size: 0.92rem; }
+.evidence-list { padding-left: 1.1rem; }
+.cite { font-family: var(--mono); font-size: 0.75rem; padding: 0.05rem 0.4rem; margin: 0.1rem 0.3rem 0.1rem 0; }
+.cite[aria-expanded="true"] { background: var(--paper-deep); font-weight: 700; }
+.record pre { white-space: pre-wrap; word-break: break-word; background: var(--paper-deep); padding: 0.5rem; border-left: 2px solid var(--ink-soft); max-height: 16rem; overflow: auto; }
+.events { list-style: none; padding: 0; font-size: 0.85rem; }
+.events li { padding: 0.2rem 0; border-top: 1px dotted var(--rule); }
+.payload { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-soft); word-break: break-all; }
+
+/* ------------------------------------------------------------------ gate and ledger */
+.budget { padding-left: 1.1rem; }
+.stats { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1.2rem; }
+.stats dt { color: var(--ink-soft); } .stats dd { margin: 0; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th {
+  text-align: left; font-family: var(--mono); font-size: 0.68rem; font-weight: 400; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--ink-soft); border-bottom: 1px solid var(--ink); padding: 0.3rem 0.5rem;
+}
+td { border-bottom: 1px solid var(--rule); padding: 0.45rem 0.5rem; vertical-align: top; }
+.group { margin-top: 1.4rem; }
+.grp-needs_human { border-left: 5px solid var(--slate); padding-left: 1rem; }
+.grp-needs_human h3 { color: var(--slate); }
+.row-unknown td { background: var(--paper-deep); }
+td.act { min-width: 13rem; }
+td.nowrap { white-space: nowrap; }
+table.ledger td:first-child { min-width: 9rem; }
+td.act button { margin: 0 0.3rem 0.3rem 0; }
+.stack { display: flex; flex-direction: column; font-size: 0.8rem; gap: 0.2rem; margin-bottom: 0.3rem; }
+.rule-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem 1rem; align-items: end; }
+.rule-form label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 0.2rem; }
+.rule-form .said { grid-column: 1 / -1; }
+
+/* ------------------------------------------------------------------ tour */
+.steps { list-style: none; padding: 0; margin: 0; border-bottom: 1px solid var(--rule); }
+.step { display: grid; grid-template-columns: 2.6rem 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--rule); }
+.step-no { width: 2rem; height: 2rem; border: 1.5px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-family: var(--mono); }
+.step.done .step-no { background: var(--ink); color: var(--paper); }
+.step h3 { margin-top: 0.2rem; }
+.inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.live { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.6rem; }
+.mini-gate { padding-left: 1.2rem; }
+.label-scripted { border-left: 4px solid var(--ink); padding-left: 0.6rem; font-style: italic; }
+.proof h4 { margin-top: 1.2rem; }
+
+/* ------------------------------------------------------------------ legend and dialog */
+.legend-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem 1.5rem; margin-top: 0.6rem; }
+.legend-cols dl { margin: 0; }
+.legend-cols dt { margin: 0.15rem 0; display: flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; }
+.legend-head { font-family: var(--mono); font-size: 0.68rem !important; text-transform: uppercase; letter-spacing: 0.1em; }
+dialog { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); max-width: 30rem; }
+dialog::backdrop { background: rgba(31, 43, 61, 0.35); }
+
+/* ------------------------------------------------------------------ narrow screens (360 px up) */
+@media (max-width: 640px) {
+  body { padding: 0 0.8rem 2rem; font-size: 16px; }
+  .mast { flex-direction: column; align-items: flex-start; }
+  .mast h1 { font-size: 1.8rem; }
+  .mast-side { text-align: left; }
+  .entry { grid-template-columns: 1fr; gap: 0.2rem; }
+  .margin { flex-direction: row; gap: 0.6rem; }
+  .rule-wrap { grid-template-columns: 1fr; gap: 0.2rem; }
+  .tick-label { font-size: 0.58rem; }
+  .step { grid-template-columns: 2.2rem 1fr; gap: 0.6rem; }
+  .pins { flex-wrap: wrap; }
+  .pin:first-child { border-left: 0; padding-left: 0; }
+  /* Ledger rows become stacked blocks: one effect per ruled block, read top to bottom. */
+  table.ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.ledger tr { display: block; border-bottom: 1px solid var(--ink); padding: 0.4rem 0; }
+  table.ledger td { display: block; border: 0; padding: 0.2rem 0; }
+}

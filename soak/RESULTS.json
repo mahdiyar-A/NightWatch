@@ -1,25 +1,25 @@
 {
-  "date_utc": "2026-12-04 15:28",
+  "date_utc": "2026-12-05 05:33",
   "model": "scripted (platform soak, not model quality)",
   "sent": 200,
   "duplicates_sent": 30,
   "killed": true,
-  "intake_seconds": 6.8,
+  "intake_seconds": 8.1,
   "http_non_200": 0,
   "unauthenticated_rejected": true,
-  "in_flight_at_kill": 1,
-  "settle_seconds": 47.4,
+  "in_flight_at_kill": 2,
+  "settle_seconds": 54.4,
   "metrics_ok": true,
   "incident_status": {
-    "unfinished": 1,
-    "investigated": 127
+    "unfinished": 2,
+    "investigated": 126
   },
   "alerts_stored": 170,
   "stuck_open": 0,
   "unfinished_without_reason": 0,
   "running_runs_left": 0,
   "duplicate_effects": 0,
-  "investigated_with_effects_done": "127/127",
-  "effects_not_succeeded": 1,
+  "investigated_with_effects_done": "126/126",
+  "effects_not_succeeded": 0,
   "ok": true
 }

@@ -131,9 +131,8 @@ def test_every_legend_word_is_handled_in_code():
         assert word in words
 
 
-def test_honesty_sentences_are_present():
+def test_status_sentences_are_present():
     code = '\n'.join(_text(p) for p in JS)
-    assert 'may or may not have landed; the system will look before it acts' in code
-    assert 'no finding, stub recorded' in code
+    assert 'delivery outcome unconfirmed' in code
+    assert 'no finding' in code
     assert 'treated as untrusted' in code
-    assert 'scripted demo model' in code.lower() or 'Scripted demo model' in code

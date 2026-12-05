@@ -4,12 +4,12 @@ import { get, post, serverNow } from './api.js';
 import { el, ms, stamp, words, act, empty } from './dom.js';
 import { strip, deliveryStamp, timeRule } from './marks.js';
 
-export const title = 'The Ledger';
+export const title = 'Actions';
 export const interval = 10;
 
 const GROUPS = [
-  ['needs_human', 'Needs a human', 'Nobody can tell from the systems whether these landed. A person must look and say so.'],
-  ['pending_approval', 'Waiting for approval', 'Nothing is sent until someone authorizes it.'],
+  ['needs_human', 'Needs a human', 'Confirm the delivery outcome.'],
+  ['pending_approval', 'Waiting for approval', 'Awaiting authorization.'],
   ['in_flight', 'In flight', 'Sent or being sent; the outcome is not settled yet.'],
   ['done', 'Done', 'Settled: delivered, or finally rejected with no retry left.'],
 ];
@@ -90,13 +90,13 @@ function table(state, effects, ctx) {
 export function render(data, ctx) {
   const all = Object.values(data).flat();
   const rule = timeRule(all.map((e) => ({ t: ms(e.updated_at), weight: e.outcome === 'unknown' ? 4 : 2, kind: e.outcome === 'unknown' ? 'unknown' : null, label: `${e.kind} ${e.outcome}` })),
-    serverNow(), { label: 'the ledger' });
+    serverNow(), { label: 'actions' });
   return [rule, el('section.screen', { 'aria-labelledby': 'h-ledger' },
-    el('h2', { id: 'h-ledger' }, 'The Ledger'),
-    el('p.lede', 'Every message the watch owes the outside world. Each is sent at most once in effect, even across crashes.'),
+    el('h2', { id: 'h-ledger' }, 'Actions'),
+    el('p.lede', 'Actions grouped by status.'),
     el('p.said', { 'aria-live': 'polite' }, lastSaid),
     [...GROUPS.slice(0, 3), OTHER, GROUPS[3]].map(([state, heading, lede]) => el(`section.group.grp-${state}`, { 'aria-labelledby': `h-${state}` },
       el('h3', { id: `h-${state}` }, `${heading} (${data[state].length})`), el('p.lede', lede),
       data[state].length ? table(state, data[state], ctx) : empty(state === 'needs_human'
-        ? 'Nothing needs a human. Every effect is accounted for.' : 'None tonight.'))))];
+        ? 'No actions need review.' : 'None.'))))];
 }

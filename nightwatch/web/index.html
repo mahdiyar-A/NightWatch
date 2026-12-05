@@ -3,35 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NightWatch - The Watch Log</title>
+  <title>NightWatch</title>
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
-  <a class="skip" href="#app">Skip to the log</a>
+  <a class="skip" href="#app">Skip to content</a>
   <header class="mast">
     <div>
-      <p class="eyebrow mono">NightWatch</p>
-      <h1>The Watch Log</h1>
-      <p class="motto">What was seen, what was done, and what is still not known.</p>
+      <h1>NightWatch</h1>
+      <p class="motto">Autonomous incident investigation.</p>
     </div>
     <div class="mast-side">
-      <p class="mono" id="mode" aria-live="polite">mode unknown</p>
+      <p class="mono" id="mode" aria-live="polite">Loading...</p>
       <button type="button" id="key-button">API key</button>
     </div>
   </header>
-  <nav aria-label="Sections of the log">
-    <a href="#/watch" data-screen="watch">The Watch</a>
-    <a href="#/entry" data-screen="entry" id="nav-entry" hidden>The Entry</a>
-    <a href="#/gate" data-screen="gate">The Gate</a>
-    <a href="#/ledger" data-screen="ledger">The Ledger</a>
-    <a href="#/tour" data-screen="tour">The Tour</a>
+  <nav aria-label="Sections">
+    <a href="#/watch" data-screen="watch">Incidents</a>
+    <a href="#/entry" data-screen="entry" id="nav-entry" hidden>Incident</a>
+    <a href="#/gate" data-screen="gate">Queue</a>
+    <a href="#/ledger" data-screen="ledger">Actions</a>
+    <a href="#/tour" data-screen="tour">Tour</a>
   </nav>
   <p id="notice" class="notice" role="status" hidden></p>
-  <main id="app" tabindex="-1"><p class="empty">Opening the logbook...</p></main>
+  <main id="app" tabindex="-1"><p class="empty">Loading...</p></main>
 
   <footer>
     <details id="legend">
-      <summary>Key to the marks</summary>
+      <summary>Key</summary>
       <div class="legend-cols">
         <dl><dt class="legend-head">Permission</dt>
           <dt data-word="pending">pending</dt><dt data-word="authorized">authorized</dt>
@@ -54,7 +53,6 @@
           <dt data-lantern="out">out: stopped beating or stopped</dt><dt data-lantern="rested">rested: run finished</dt></dl>
       </div>
     </details>
-    <p class="mono">Every time shown is the server's. Model-written text is shown as plain text.</p>
   </footer>
 
   <dialog id="key-dialog" aria-labelledby="key-title">

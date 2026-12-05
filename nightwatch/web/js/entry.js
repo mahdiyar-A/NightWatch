@@ -5,7 +5,7 @@ import { el, ms, stamp, clock, words, markdown, act, empty } from './dom.js';
 import { lantern, lanternState, strip, timeRule, gateReason, seal } from './marks.js';
 import { rounds } from './rounds.js';
 
-export const title = 'The Entry';
+export const title = 'Incident';
 export const interval = 3;
 
 // Per-incident cache: the journal is fetched incrementally (events_after) and kept here.
@@ -63,7 +63,7 @@ function reportBlock(data) {
   const rep = data.report;
   if (!rep) {
     const why = inc.status === 'unfinished' ? 'No report was written before the run stopped.'
-      : ['queued', 'new', 'dispatched', 'running'].includes(inc.status) ? 'No report yet: the investigators are still out.'
+      : ['queued', 'new', 'dispatched', 'running'].includes(inc.status) ? 'The investigation is in progress.'
       : 'No report is stored for this incident.';
     return el('section.report', el('h3', 'Report'), empty(why));
   }
@@ -144,8 +144,10 @@ export function render(data, ctx) {
   const rule = timeRule(cache.events.map((e) => ({ t: ms(e.ts), weight: e.kind.startsWith('effect') ? 3 : 1, label: e.kind })), now,
     { label: 'this incident', minSpan: 300e3 });
   return [rule, el('section.screen.entry-screen', { 'aria-labelledby': 'h-entry' },
-    el('p.back', el('a', { href: '#/watch' }, 'Back to the Watch')),
-    el('h2', { id: 'h-entry' }, inc.title || `Incident ${inc.id}`),
+    el('p.back', el('a', { href: '#/watch' }, 'Back to Incidents')),
+    el('h2', { id: 'h-entry' }, 'Incident'),
+    el('p.lede', 'Details for this incident.'),
+    el('h3', inc.title || `Incident ${inc.id}`),
     el('p.meta.mono', `#${inc.id} / ${inc.service || 'service unknown'} / ${inc.severity || 'severity unknown'} / opened ${stamp(inc.opened_at)} / ${inc.alert_count} alert(s)`),
     alarming.length ? el('div.alarm', el('h3', 'Needs attention first'), alarming.map((e) => strip(e, { full: true, now }))) : null,
     stateBlock(inc, data.run, ctx),
@@ -154,6 +156,6 @@ export function render(data, ctx) {
     evidenceBlock(data),
     el('section.effects', el('h3', 'Effects'),
       effects.length ? effects.filter((e) => !alarming.includes(e)).map((e) => strip(e, { full: true, now }))
-        : empty('No outward message has been owed or sent for this incident.')),
+        : empty('No actions for this incident.')),
     journal())];
 }

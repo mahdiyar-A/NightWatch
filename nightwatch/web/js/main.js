@@ -46,7 +46,7 @@ async function refresh() {
   const screen = SCREENS[route.name];
   try {
     const info = await api.syncServer();
-    modeTag.textContent = info.mode === 'scripted' ? `${info.mode_label} (scripted, not a real model)` : info.mode_label;
+    modeTag.textContent = info.mode === 'scripted' ? 'Demo' : 'Live';
     const next = await screen.load(route.param);
     if (gen !== generation) return;
     data = next;
@@ -90,7 +90,7 @@ function navigate() {
   const navEntry = document.getElementById('nav-entry');
   navEntry.hidden = route.name !== 'entry';
   if (route.name === 'entry') navEntry.setAttribute('href', location.hash);
-  main.replaceChildren(el('p.empty', 'Opening the logbook...'));
+  main.replaceChildren(el('p.empty', 'Loading...'));
   main.focus({ preventScroll: true });
   refresh();
 }

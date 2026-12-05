@@ -15,7 +15,7 @@ const GROUPS = {
 };
 const shown = new Set(Object.keys(GROUPS));
 
-export const title = 'The Watch';
+export const title = 'Incidents';
 export const interval = 10;
 
 export async function load() {
@@ -44,7 +44,7 @@ function stateLine(inc) {
       return el('p.line', 'Abandoned.');
     default: {
       const out = (inc.rounds || []).filter((r) => r.status === 'running').length;
-      return el('p.line', `Investigating${inc.rounds?.length ? `: ${out} of ${inc.rounds.length} investigators still out` : ''}.`);
+      return el('p.line', `Investigating${inc.rounds?.length ? `: ${out} of ${inc.rounds.length} investigators running` : ''}.`);
     }
   }
 }
@@ -70,7 +70,7 @@ function suppressedEntry(s) {
     el('div.margin', el('time.mono', { datetime: s.received_at }, clock(s.received_at)), el('span.mono.id', `alert ${s.alert_id}`)),
     el('div.body',
       el('h3.entry-title', el('span', s.title || 'untitled alert'), el('span.status-word', 'suppressed')),
-      el('p.line', `Caught by ${s.rule || 'a rule'}${s.id != null ? ` #${s.id}` : ''}`, s.reason ? `: ${s.reason}` : ' (no reason recorded)',
+      el('p.line', `Suppressed by ${s.rule || 'a rule'}${s.id != null ? ` #${s.id}` : ''}`, s.reason ? `: ${s.reason}` : ' (no reason recorded)',
         '. No investigation was started.')));
 }
 
@@ -89,13 +89,16 @@ export function render(data, { rerender }) {
     ...data.suppressed.map((s) => ({ t: ms(s.received_at), group: 'suppressed', node: () => suppressedEntry(s) })),
   ].sort((a, b) => b.t - a.t);
   const visible = items.filter((i) => shown.has(i.group));
-  const rule = timeRule(items.map((i) => ({ t: i.t, weight: SEVERITY_WEIGHT[i.inc?.severity] || 1, kind: i.group === 'suppressed' ? 'muted' : null, label: i.inc?.title })), now, { label: 'tonight' });
+  const marks = items.map((i) => ({
+    t: i.t, weight: SEVERITY_WEIGHT[i.inc?.severity] || 1, kind: i.group === 'suppressed' ? 'muted' : null, label: i.inc?.title,
+  }));
+  const rule = timeRule(marks, now, { label: 'incidents' });
   let list;
-  if (!items.length) list = empty('No entries yet tonight. The watch is quiet.');
+  if (!items.length) list = empty('No incidents yet.');
   else if (!visible.length) list = empty('Nothing matches the chosen filters.');
   else list = el('ol.log', visible.map((i) => i.node()));
   return [rule, el('section.screen', { 'aria-labelledby': 'h-watch' },
-    el('h2', { id: 'h-watch' }, 'The Watch'),
-    el('p.lede', 'Every alert that reached the watch tonight, newest first.'),
+    el('h2', { id: 'h-watch' }, 'Incidents'),
+    el('p.lede', 'Incidents and alerts, newest first.'),
     filters(rerender), list)];
 }

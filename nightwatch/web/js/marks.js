@@ -53,7 +53,7 @@ export function lanternState(run, events, info, now) {
   if (run.status === 'failed' || kinds.has('liveness.gave_up')) {
     return { state: 'out', word: 'out', note: run.stop_reason ? `stopped: ${run.stop_reason}` : 'stopped beating', beat };
   }
-  if (run.status === 'completed') return { state: 'rested', word: 'rested', note: 'the watch on this run is over', beat };
+  if (run.status === 'completed') return { state: 'rested', word: 'rested', note: 'run completed', beat };
   const cancelling = kinds.has('liveness.stall_detected');
   if (info && age > info.sweep_dead_after_s) return { state: 'out', word: 'out', note: 'stopped beating', beat, cancelling };
   if (info && age > 2 * info.heartbeat_s) return { state: 'late', word: 'late', note: 'beat is late', beat, cancelling };
@@ -82,7 +82,7 @@ export function seal(strength, status) {
 }
 
 // ------------------------------------------------------------------------------------------ ledger strip
-export const UNKNOWN_SENTENCE = 'may or may not have landed; the system will look before it acts';
+export const UNKNOWN_SENTENCE = 'delivery outcome unconfirmed';
 
 function pin(name, value) {
   return el(`span.pin.pin-${value || 'unknown'}`, el('span.pin-label', name), glyph(value || 'unknown'), el('span.pin-word', words(value)));
@@ -105,7 +105,7 @@ export function strip(effect, { full = false, now = NaN } = {}) {
       : `Rejected; the retry was due at ${clock(effect.due_at)} and has not been recorded yet.`));
   }
   if (effect.needs_human) {
-    box.append(el('p.cta', 'A person must say whether this landed. ', el('a', { href: '#/ledger' }, 'Answer it in the Ledger')));
+    box.append(el('p.cta', 'A person must say whether this landed. ', el('a', { href: '#/ledger' }, 'Review in Actions')));
   }
   const history = (effect.errors || []).map((e) => `${e.where || 'step'}: ${e.message || e.class || 'error'}${e.class ? ` (${e.class})` : ''}`);
   if (effect.evidence?.reconciled) history.push(`lookup before acting: ${effect.evidence.reconciled}`);
@@ -128,7 +128,7 @@ export function deliveryStamp(id, short = false) {
 // timestamp. Mark height follows weight (severity), never colour.
 const STEPS = [60, 300, 900, 1800, 3600, 10800, 21600, 43200, 86400].map((s) => s * 1000);
 
-export function timeRule(items, now, { label = 'tonight', minSpan = 3600e3 } = {}) {
+export function timeRule(items, now, { label = 'incidents', minSpan = 3600e3 } = {}) {
   const times = items.map((i) => i.t).filter(Number.isFinite);
   const end = Number.isFinite(now) ? now : Math.max(Date.now(), ...times);
   const start = Math.min(end - minSpan, ...times);
@@ -161,9 +161,9 @@ const WAITS_FOR = {
 
 export function gateReason(item) {
   const code = item.queue_reason;
-  const text = item.reason_text || (code ? `Waiting: ${words(code)}` : 'Waiting at the gate; the stored reason is missing');
+  const text = item.reason_text || (code ? `Waiting: ${words(code)}` : 'Waiting; reason unavailable');
   const pos = item.position ?? item.queue_position;
-  return el('p.gate-reason', el('span.gate-word', 'At the gate'),
+  return el('p.gate-reason', el('span.gate-word', 'Queued'),
     pos ? el('span.mono', ` #${pos} in line. `) : ' ',
     text, WAITS_FOR[code] ? `. It waits for ${WAITS_FOR[code]}.` : '.');
 }

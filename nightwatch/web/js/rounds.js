@@ -45,17 +45,17 @@ function describeCall(call) {
 }
 
 function endWords(f) {
-  if (f.status === 'timeout') return ['timed out:', 'no finding, stub recorded'];
-  if (ENDED_WITHOUT_FINDING.has(f.status)) return [`${words(f.status)}:`, 'no finding, stub recorded'];
-  if (f.status === 'running') return ['still out', ''];
+  if (f.status === 'timeout') return ['timed out:', 'no finding'];
+  if (ENDED_WITHOUT_FINDING.has(f.status)) return [`${words(f.status)}:`, 'no finding'];
+  if (f.status === 'running') return ['running', ''];
   const strength = f.strength || 'inconclusive';
-  return [words(strength), f.status === 'succeeded' ? 'sealed' : f.status === strength ? '' : words(f.status)];
+  return [words(strength), f.status === 'succeeded' ? 'completed' : f.status === strength ? '' : words(f.status)];
 }
 
 // Full timeline for the Entry screen. `vertical` swaps the axes for narrow screens: each
 // investigator becomes a column read top to bottom.
 export function rounds(findings, { vertical = false } = {}) {
-  if (!findings.length) return el('p.empty', 'No investigator has gone out on this incident yet.');
+  if (!findings.length) return el('p.empty', 'No investigators yet.');
   const LEN = vertical ? 300 : 420;
   const laneGap = vertical ? 118 : 44;
   const start = vertical ? 46 : 190;

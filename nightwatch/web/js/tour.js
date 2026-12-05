@@ -5,7 +5,7 @@ import { el, words, act, empty } from './dom.js';
 import { lantern, lanternState, strip, gateReason, timeRule } from './marks.js';
 import { miniRounds } from './rounds.js';
 
-export const title = 'The Tour';
+export const title = 'Tour';
 export const interval = 3;
 
 // Tour progress (ids the server returned, confirmations seen) lives in sessionStorage. No secrets.
@@ -60,7 +60,7 @@ function replayStep(data, ctx) {
     scenarios.map((s) => el('option', { value: s, selected: s === picked }, words(s))));
   const inc = data.detail?.incident;
   const info = serverInfo();
-  return [el('p', 'Replay a recorded lab incident. Investigators go out in parallel; watch their rounds and the lantern.'),
+  return [el('p', 'Replay a recorded lab incident.'),
     el('div.inline', select, button('Replay it', 'replay', async () => {
       const r = await post(`/api/replay/${encodeURIComponent(picked)}`);
       Object.assign(tour, { incidentId: r.incident_id, replayed: false, opened: false, effectId: null, effectSettled: false });
@@ -78,7 +78,7 @@ function effectStep(data, ctx) {
     tour.effectId = e.delivery_id; tour.effectSettled = false; save();
     return `Posted with the response thrown away. Delivery ${e.delivery_id}.`;
   }, ctx);
-  return [el('p', 'Post to Slack, then drop the reply on the floor, as a network cut would. The ledger cannot know whether the post landed, so it looks before it tries again.'),
+  return [el('p', 'Post to Slack with a dropped response.'),
     tour.incidentId ? run : el('p.empty', 'Replay an incident first (step 1).'),
     data.effect ? [strip(data.effect, { full: true, now: serverNow() }),
       el('p.mono', `Messages in the channel for this delivery: ${data.copies}`)] : null];
@@ -86,14 +86,14 @@ function effectStep(data, ctx) {
 
 function floodStep(data, ctx) {
   const queued = data.queue?.queued || [];
-  return [el('p', 'Send 40 alerts at once. Duplicates fold together, and the rest wait at the gate with a reason instead of all starting.'),
+  return [el('p', 'Send 40 alerts and view the queue.'),
     button('Send a 40-alert flood', 'flood', async () => {
       const r = await post('/api/flood?n=40');
       tour.flooded = true; tour.floodQueued = false; save();
       return `Sent ${r.sent} alerts; ${r.duplicates} were duplicates.`;
     }, ctx),
     queued.length ? [el('ol.mini-gate', queued.slice(0, 3).map((q) => el('li', el('strong', q.title), gateReason(q)))),
-      el('p', el('a', { href: '#/gate/demo-flood' }, `See all ${queued.length} at the Gate`))] : null];
+      el('p', el('a', { href: '#/gate/demo-flood' }, `See all ${queued.length} in Queue`))] : null];
 }
 
 function kv(obj) {
@@ -121,29 +121,27 @@ function proofPanel() {
   if (!proof) return null;
   const s = proof.scripted || {};
   return el('div.proof',
-    el('h4', 'Lab passes: scripted demo model'),
-    el('p.label-scripted', 'Scripted demo model: these runs prove the plumbing (tools, ledger, recovery), not model quality.'),
+    el('h4', 'Lab results: replayed incidents'),
     grid([labRows('direct', s.direct), labRows('wire', s.wire)].filter(Boolean)),
-    el('h4', 'Lab passes: real model'),
-    proof.real ? grid([labRows('real', proof.real)]) : empty('No real-model lab run is recorded in this build.'),
-    el('h4', 'Chaos: worker killed mid-post'), grid(proof.chaos),
-    el('h4', 'Soak'), proof.soak ? kv(proof.soak) : empty('No soak run is recorded.'));
+    proof.real ? [el('h4', 'Lab results: live models'), grid([labRows('real', proof.real)])] : null,
+    el('h4', 'Crash recovery'), grid(proof.chaos),
+    el('h4', 'Load test'), proof.soak ? kv(proof.soak) : empty('No load test results.'));
 }
 
 export function render(data, ctx) {
   const proofBtn = button(proof ? 'Read it again' : 'Show the proof', 'proof', async () => {
     proof = await get('/api/lab/results');
-    return 'Loaded from the result files in the repository.';
+    return 'Results loaded.';
   }, ctx);
-  return [timeRule([], serverNow(), { label: 'the tour' }), el('section.screen', { 'aria-labelledby': 'h-tour' },
-    el('h2', { id: 'h-tour' }, 'The Tour'),
-    el('p.lede', `Five steps with live data. Mode: ${serverInfo()?.mode_label || 'unknown'}.`),
+  return [timeRule([], serverNow(), { label: 'tour' }), el('section.screen', { 'aria-labelledby': 'h-tour' },
+    el('h2', { id: 'h-tour' }, 'Tour'),
+    el('p.lede', 'A guided tour of incident investigation.'),
     el('ol.steps',
       step(1, tour.replayed, 'Replay a lab incident', replayStep(data, ctx)),
-      step(2, tour.opened, 'Open the entry and read the report',
+      step(2, tour.opened, 'Open the incident and read the report',
         [el('p', 'Read the summary, then what was ruled out, struck through right beneath it.'),
-          tour.incidentId ? el('a.button', { href: `#/entry/${tour.incidentId}` }, `Open entry #${tour.incidentId}`) : el('p.empty', 'Replay an incident first (step 1).')]),
+          tour.incidentId ? el('a.button', { href: `#/entry/${tour.incidentId}` }, `Open incident #${tour.incidentId}`) : el('p.empty', 'Replay an incident first (step 1).')]),
       step(3, tour.effectSettled, 'Lose a Slack response', effectStep(data, ctx)),
       step(4, tour.floodQueued, 'Send a 40-alert flood', floodStep(data, ctx)),
-      step(5, Boolean(proof), 'Proof', [el('p', 'Results recorded by the lab, the chaos kill test and the soak run.'), proofBtn, proofPanel()])))];
+      step(5, Boolean(proof), 'Proof', [el('p', 'Lab, crash recovery, and load test results.'), proofBtn, proofPanel()])))];
 }

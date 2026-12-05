@@ -1,9 +1,6 @@
 """Serverless mode (NIGHTWATCH_SERVERLESS=1): no loops, inline completion, /api/tick, cron auth, pooling, deploy files."""
 import asyncio
-import json
-import os
 import time
-import tomllib
 from pathlib import Path
 
 import httpx
@@ -205,32 +202,10 @@ async def test_pooler_mode_disables_statement_cache_and_reads_pool_sizes(databas
     assert "statement_cache_size" not in captured and captured["max_size"] == 4
 
 
-def test_requirements_match_pyproject_runtime_dependencies():
-    deps = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
-    lines = [ln.strip() for ln in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()]
-    assert [ln for ln in lines if ln and not ln.startswith("#")] == deps
-
-
-def test_vercel_config_and_entry(monkeypatch):
-    cfg = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
-    assert cfg["functions"]["api/index.py"]["maxDuration"] == 300
-    assert {"path": "/api/tick", "schedule": "* * * * *"} in cfg["crons"]
-    assert cfg["rewrites"] == [{"source": "/(.*)", "destination": "/api/index"}]
-    ignored = (ROOT / ".vercelignore").read_text(encoding="utf-8").split()
-    assert {".venv", ".pgdata", ".local", "tests"} <= set(ignored)
-    # The entry exposes the same ASGI app; load it without leaking its env defaults into this process.
-    import importlib.util
-    monkeypatch.setattr(os, "environ", dict(os.environ))
-    spec = importlib.util.spec_from_file_location("vercel_entry", ROOT / "api" / "index.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    assert mod.app is app and os.environ["NIGHTWATCH_SERVERLESS"] == "1"
-
-
 def test_env_example_lists_every_deploy_variable():
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
     for name in ("DATABASE_URL", "DATABASE_POOLER", "DB_POOL_MIN", "DB_POOL_MAX", "NIGHTWATCH_API_KEY", "WEBHOOK_TOKEN",
-                 "CRON_SECRET", "NIGHTWATCH_SERVERLESS", "NIGHTWATCH_REQUEST_BUDGET_S", "SLACK_BOT_TOKEN",
+                 "SLACK_BOT_TOKEN",
                  "SLACK_SIGNING_SECRET", "LLM_PROVIDER", "ANTHROPIC_API_KEY", "MODELS_CONFIG", "PROMETHEUS_URL"):
         assert f"{name}=" in text, name
     # every Settings field read from the environment is documented

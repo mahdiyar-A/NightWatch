@@ -4,11 +4,11 @@ import { get, post, del, serverNow } from './api.js';
 import { el, ms, stamp, span, words, act, empty } from './dom.js';
 import { timeRule, gateReason, SEVERITY_WEIGHT } from './marks.js';
 
-export const title = 'The Gate';
+export const title = 'Queue';
 export const interval = 10;
 
 // The demo flood runs in its own org so it never eats the real org's budget; the gate can show either.
-const ORGS = { default: 'the main watch', 'demo-flood': 'the demo flood' };
+const ORGS = { default: 'main', 'demo-flood': 'demo flood' };
 let org = 'default';
 let pendingDelete = null;
 let said = '';
@@ -30,7 +30,7 @@ function budgetSentences(b) {
 }
 
 function queueList(queued) {
-  if (!queued.length) return empty('Nobody is waiting at the gate.');
+  if (!queued.length) return empty('No incidents are queued.');
   return el('ol.log.gate-list', queued.map((q) => el(`li.entry.sev-${q.severity || 'unknown'}`,
     el('div.margin', el('time.mono', { datetime: q.queued_at }, stamp(q.queued_at)), el('span.mono.id', `#${q.incident_id}`)),
     el('div.body', el('h3.entry-title', el('a', { href: `#/entry/${q.incident_id}` }, q.title || `Incident ${q.incident_id}`),
@@ -107,11 +107,11 @@ function createForm(ctx) {
 export function render(data, ctx) {
   const queued = data.queue.queued || [];
   const now = serverNow();
-  const rule = timeRule(queued.map((q) => ({ t: ms(q.queued_at), weight: SEVERITY_WEIGHT[q.severity] || 1, label: q.title })), now, { label: 'the gate' });
+  const rule = timeRule(queued.map((q) => ({ t: ms(q.queued_at), weight: SEVERITY_WEIGHT[q.severity] || 1, label: q.title })), now, { label: 'queue' });
   return [rule, el('section.screen', { 'aria-labelledby': 'h-gate' },
-    el('h2', { id: 'h-gate' }, 'The Gate'),
-    el('p.lede', 'Incidents wait here when starting another investigation would break a budget. Each one says why.'),
-    el('p.filters', { role: 'group', 'aria-label': 'Which watch' }, 'Showing: ', Object.entries(ORGS).map(([k, label]) =>
+    el('h2', { id: 'h-gate' }, 'Queue'),
+    el('p.lede', 'Queued incidents and intake settings.'),
+    el('p.filters', { role: 'group', 'aria-label': 'Queue selection' }, 'Showing: ', Object.entries(ORGS).map(([k, label]) =>
       el('button.toggle.choice', { type: 'button', 'aria-pressed': String(org === k), onclick: () => { location.hash = k === 'default' ? '#/gate' : `#/gate/${k}`; } }, label))),
     el('h3', 'Budget'), budgetSentences(data.queue.budget),
     el('h3', `Waiting (${queued.length})`), queueList(queued),

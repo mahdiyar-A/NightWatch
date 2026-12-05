@@ -2,16 +2,16 @@
    One accent (lantern amber), brick for "blocked", slate for "unknown". No other hues.
    Severity is ink weight and line thickness, never a coloured pill. */
 :root {
-  --paper: #F6F3EC;
-  --paper-deep: #ECE6D9;
+  --paper: #fafafa;
+  --paper-deep: #f0f0f0;
   --ink: #1F2B3D;
   --ink-soft: #4B5566;
-  --rule: #CBC3B3;          /* hairlines only, never text */
-  --amber: #D9962B;         /* flame fill only, never text */
-  --amber-text: #8A5600;
-  --brick: #9A3A2C;
-  --slate: #4D6070;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --rule: #d0d0d0;          /* hairlines only, never text */
+  --amber: #27364a;         /* flame fill only, never text */
+  --amber-text: #27364a;
+  --brick: #27364a;
+  --slate: #27364a;
+  --serif: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
   --beat: 5s;
 }
@@ -32,10 +32,9 @@ main:focus { outline: none; }   /* main takes focus on navigation only so screen
 .skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: 0.4rem; }
 
 /* ------------------------------------------------------------------ masthead, nav, notice */
-.mast { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 1.6rem 0 0.8rem; border-bottom: 3px double var(--ink); }
+.mast { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 1.6rem 0 0.8rem; border-bottom: 1px solid var(--rule); }
 .mast h1 { font-size: 2.3rem; margin: 0; letter-spacing: 0.01em; }
-.eyebrow { margin: 0; letter-spacing: 0.25em; text-transform: uppercase; color: var(--ink-soft); }
-.motto { margin: 0.2rem 0 0; font-style: italic; color: var(--ink-soft); }
+.motto { margin: 0.2rem 0 0; color: var(--ink-soft); }
 .mast-side { text-align: right; }
 .mast-side p { margin: 0 0 0.4rem; color: var(--ink-soft); }
 nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); }
@@ -57,7 +56,7 @@ button.confirm { border-width: 2px; font-weight: 600; }
 .toggle[aria-pressed="true"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; }
 .toggle[aria-pressed="false"] { text-decoration: line-through; }
 .toggle.choice[aria-pressed="false"] { text-decoration: none; }
-input, select, textarea { font: inherit; font-size: 0.92rem; color: var(--ink); background: #FFFDF8; border: 1px solid var(--ink-soft); border-radius: 2px; padding: 0.25rem 0.4rem; }
+input, select, textarea { font: inherit; font-size: 0.92rem; color: var(--ink); background: #fff; border: 1px solid var(--ink-soft); border-radius: 2px; padding: 0.25rem 0.4rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0; }
 .said { min-height: 1.2em; margin: 0.3rem 0; font-family: var(--mono); font-size: 0.8rem; color: var(--ink-soft); }
 .empty { font-style: italic; color: var(--ink-soft); }
@@ -225,7 +224,6 @@ td.act button { margin: 0 0.3rem 0.3rem 0; }
 .inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .live { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.6rem; }
 .mini-gate { padding-left: 1.2rem; }
-.label-scripted { border-left: 4px solid var(--ink); padding-left: 0.6rem; font-style: italic; }
 .proof h4 { margin-top: 1.2rem; }
 
 /* ------------------------------------------------------------------ legend and dialog */

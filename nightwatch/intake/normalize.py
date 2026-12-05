@@ -76,7 +76,9 @@ def strip_nul(value: Any) -> Any:
             value = "".join("�" if 0xD800 <= ord(ch) <= 0xDFFF else ch for ch in value)
         return value
     if isinstance(value, dict):
-        return {strip_nul(k): strip_nul(v) for k, v in value.items()}
+        # Cleaning can make two different keys equal (e.g. "" and a lone NUL). Visit keys in a fixed order so the
+        # surviving value, and therefore the alert fingerprint, never depends on the order the sender listed them.
+        return {strip_nul(k): strip_nul(v) for k, v in sorted(value.items(), key=lambda kv: repr(kv[0]))}
     if isinstance(value, list):
         return [strip_nul(v) for v in value]
     return value

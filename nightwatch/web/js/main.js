@@ -27,9 +27,10 @@ function parse() {
   return { name, param: param ? decodeURIComponent(param) : undefined };
 }
 
+let lastSig = '';
 const ctx = {
   rerender: () => paint(),
-  reload: () => refresh(),
+  reload: () => refresh(true),
 };
 
 // Re-render from the last data, keeping keyboard focus on the same control (matched by data-key).
@@ -40,7 +41,7 @@ function paint() {
   if (key) main.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
-async function refresh() {
+async function refresh(force = false) {
   clearTimeout(timer);
   const gen = generation;
   const screen = SCREENS[route.name];
@@ -49,11 +50,15 @@ async function refresh() {
     modeTag.textContent = info.mode === 'scripted' ? 'Demo' : 'Live';
     const next = await screen.load(route.param);
     if (gen !== generation) return;
+    const sig = JSON.stringify(next);
+    const unchanged = force !== true && data !== null && sig === lastSig;
+    lastSig = sig;
     data = next;
     failures = 0;
     unreachable = false;
     if (route.name === 'entry') tour.markOpened(route.param);
-    paint();
+    const editing = main.contains(document.activeElement) && /^(SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (!unchanged && !editing) paint();
   } catch (err) {
     if (gen !== generation) return;
     failures += 1;
@@ -81,6 +86,7 @@ function navigate() {
   route = parse();
   generation += 1;
   data = null;
+  lastSig = '';
   failures = 0;
   document.title = `${SCREENS[route.name].title} - NightWatch`;
   for (const a of document.querySelectorAll('nav a')) {
@@ -115,9 +121,9 @@ const keyInput = document.getElementById('key-input');
 let asked = false;   // prompt by itself once; afterwards the "API key" button reopens it
 api.on('auth', () => { if (!dialog.open && !asked) { asked = true; dialog.showModal(); } });
 document.getElementById('key-button').addEventListener('click', () => dialog.showModal());
-document.getElementById('key-forget').addEventListener('click', () => { api.setKey(''); keyInput.value = ''; dialog.close(); refresh(); });
+document.getElementById('key-forget').addEventListener('click', () => { api.setKey(''); keyInput.value = ''; dialog.close(); refresh(true); });
 dialog.addEventListener('close', () => {
-  if (dialog.returnValue === 'save') { api.setKey(keyInput.value); keyInput.value = ''; refresh(); }
+  if (dialog.returnValue === 'save') { api.setKey(keyInput.value); keyInput.value = ''; refresh(true); }
 });
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); else clearTimeout(timer); });

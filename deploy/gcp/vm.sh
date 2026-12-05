@@ -10,6 +10,16 @@ DELETE_AT="${DELETE_AT:-2026-12-14T05:00:00Z}"   # the VM and its disk delete th
 REPO="${REPO:-https://github.com/mahdiyar-A/NightWatch.git}"
 [ -f .env ] || { echo ".env not found: copy .env.example and fill it in"; exit 1; }
 grep -q '^POSTGRES_PASSWORD=.' .env || { echo "set POSTGRES_PASSWORD in .env"; exit 1; }
+# DEPLOY_MODE=demo (default): open, rate-limited demo with the replayable scenarios; no model keys are copied to the VM.
+# DEPLOY_MODE=live: your whole .env goes to the VM (real model fleet); NIGHTWATCH_API_KEY is then required.
+DEPLOY_MODE="${DEPLOY_MODE:-demo}"
+VM_ENV="$(mktemp)"; trap 'rm -f "$VM_ENV"' EXIT
+if [ "$DEPLOY_MODE" = "live" ]; then
+  grep -q '^NIGHTWATCH_API_KEY=.' .env || { echo "live mode needs NIGHTWATCH_API_KEY in .env"; exit 1; }
+  cp .env "$VM_ENV"
+else
+  { grep '^POSTGRES_PASSWORD=' .env; echo "LLM_PROVIDER=fake"; } > "$VM_ENV"
+fi
 
 gcloud config set project "$PROJECT" >/dev/null
 gcloud services enable compute.googleapis.com
@@ -35,7 +45,7 @@ echo "waiting for the VM to finish installing Docker..."
 until gcloud compute ssh "$NAME" --zone "$ZONE" --command "test -f /var/lib/nightwatch-ready" >/dev/null 2>&1; do sleep 10; done
 
 gcloud compute ssh "$NAME" --zone "$ZONE" --command "sudo rm -rf /opt/nightwatch && sudo git clone --depth 1 $REPO /opt/nightwatch && sudo chown -R \$USER /opt/nightwatch"
-gcloud compute scp .env "$NAME:/opt/nightwatch/.env" --zone "$ZONE"
+gcloud compute scp "$VM_ENV" "$NAME:/opt/nightwatch/.env" --zone "$ZONE"
 gcloud compute ssh "$NAME" --zone "$ZONE" --command "cd /opt/nightwatch && sudo docker-compose -f docker-compose.prod.yml --profile tunnel --env-file .env up -d --build"
 
 echo "waiting for the https address..."

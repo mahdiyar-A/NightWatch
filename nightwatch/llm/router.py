@@ -146,13 +146,37 @@ class ModelRouter:
             return capable                                # cheapest sufficient first, then upward = the escalation path
         return sorted(pool, key=lambda p: (-p.tier, p.cost))   # relaxed purposes: best effort
 
+    async def _chain(self, tier: Tier, strict: bool, needs_tools: bool) -> list[Profile]:
+        """Candidates for a call. With LLM_WAIT_FOR_QUOTA_S > 0 (the lab on free tiers) a call whose capable models are
+        all resting waits for the earliest one to return instead of failing; the default is to fail fast, because a
+        production run should end with a stored reason and be continued, not hang."""
+        try:
+            budget = float(os.getenv("LLM_WAIT_FOR_QUOTA_S", "0") or 0)
+        except ValueError:
+            budget = 0.0
+        while True:
+            chain = self.candidates(tier, strict, needs_tools)
+            if chain or budget <= 0:
+                return chain
+            now = self.clock()
+            resting = [p.unhealthy_until for p in self.profiles
+                       if p.tier >= tier and (p.supports_tools or not needs_tools) and p.unhealthy_until > now]
+            if not resting:
+                return chain
+            wait = min(resting) - now + 0.5
+            if wait > budget:
+                return chain
+            budget -= wait
+            metrics.inc("llm_waited_for_quota")
+            await asyncio.sleep(wait)
+
     # ------------------------------------------------------------------ calls
     async def complete(self, *, system: str, messages: list[Message], tools: list[ToolDef] | None = None,
                        model: str | None = None, max_tokens: int = 4096, tool_choice: Any = "auto",
                        purpose: str = "") -> LLMResponse:
         tier, strict = self._requirement(model, purpose)
         forced = bool(tools) and tool_choice not in ("auto", "none", "")
-        chain = self.candidates(tier, strict, needs_tools=bool(tools))
+        chain = await self._chain(tier, strict, needs_tools=bool(tools))
         last: Exception | None = None
         for i, p in enumerate(chain):
             try:
@@ -175,7 +199,7 @@ class ModelRouter:
     async def structured(self, *, system: str, messages: list[Message], schema: type[BaseModel],
                          model: str | None = None, max_tokens: int = 4096, purpose: str = "") -> Any:
         tier, strict = self._requirement(model, purpose)
-        chain = self.candidates(tier, strict, needs_tools=True)
+        chain = await self._chain(tier, strict, needs_tools=True)
         last: Exception | None = None
         for i, p in enumerate(chain):
             try:

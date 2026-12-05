@@ -124,3 +124,26 @@ async def test_exhausted_daily_quota_benches_the_model_until_it_returns():
     assert not ps[1].healthy(now[0]) and not ps[1].healthy(now[0] + 21000)
     now[0] += 21901
     assert ps[1].healthy(now[0])
+
+
+async def test_wait_for_quota_budget_waits_for_the_first_model_to_return(monkeypatch):
+    import time
+    monkeypatch.setenv("LLM_WAIT_FOR_QUOTA_S", "5")
+    ps = profiles()
+    r = ModelRouter(ps)
+    for p in ps[1:]:
+        p.unhealthy_until = time.monotonic() + 0.3                    # every capable model is resting briefly
+    t0 = time.monotonic()
+    out = await ask(r, "investigator", tools=TOOLS, tool_choice="any")
+    assert out.tool_calls and time.monotonic() - t0 >= 0.25            # it waited, then used the recovered model
+
+
+async def test_default_is_to_fail_fast_when_everything_capable_is_resting(monkeypatch):
+    import time
+    monkeypatch.delenv("LLM_WAIT_FOR_QUOTA_S", raising=False)
+    ps = profiles()
+    r = ModelRouter(ps)
+    for p in ps[1:]:
+        p.unhealthy_until = time.monotonic() + 600
+    with pytest.raises(LLMError, match="no capable model"):
+        await ask(r, "investigator", tools=TOOLS, tool_choice="any")

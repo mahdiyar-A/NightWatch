@@ -5,6 +5,8 @@ leave the system with no investigators (fail open for roles; the triage layer fa
 """
 from __future__ import annotations
 
+import os
+
 import logging
 from pathlib import Path
 from typing import Any, Iterable
@@ -56,7 +58,7 @@ def parse_role(text: str, source: str = "<role>") -> Role:
     model = meta.get("model")
     return Role(name=name.strip(), description=str(meta["description"]).strip(),
                 tools=tuple(t.strip() for t in tools), max_turns=min(turns, MAX_TURNS_CEILING),
-                max_seconds=min(secs, MAX_SECONDS_CEILING), rank=prio, body=body.strip(),
+                max_seconds=min(int(secs * _seconds_scale()), MAX_SECONDS_CEILING), rank=prio, body=body.strip(),
                 model=model.strip() if isinstance(model, str) and model.strip() else None)
 
 
@@ -109,3 +111,11 @@ class FileRoleRegistry:
 
 def default_registry() -> FileRoleRegistry:
     return FileRoleRegistry.from_dir()
+
+
+def _seconds_scale() -> float:
+    """ROLE_SECONDS_SCALE (1 to 10): stretch every investigator's wall-clock limit, for slow free-tier models in the lab."""
+    try:
+        return max(1.0, min(10.0, float(os.getenv("ROLE_SECONDS_SCALE", "1") or 1)))
+    except ValueError:
+        return 1.0

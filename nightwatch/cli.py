@@ -99,6 +99,10 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = '', transport: str
     # Scripted results never share a file with real-model results, so they cannot be mistaken for them.
     suffix = '' if transport == 'direct' else '.wire'
     out = out or (f'lab/RESULTS{suffix}.md' if mode == 'real' else f'lab/RESULTS.scripted{suffix}.md')
+    if mode == 'real':      # free-tier models rest for minutes at a time: wait for them instead of failing, and allow slow runs
+        os.environ.setdefault('LLM_WAIT_FOR_QUOTA_S', '1800')
+        os.environ.setdefault('ROLE_SECONDS_SCALE', '4')
+        os.environ.setdefault('STALL_IDLE_S', '1800')
     os.environ['NIGHTWATCH_ALLOW_FIXTURES'] = '1'    # the lab replays fixture scenarios, with a real model in real mode
     if mode not in ('scripted', 'real'):
         raise typer.BadParameter('mode must be scripted or real')

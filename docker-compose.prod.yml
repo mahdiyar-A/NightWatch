@@ -1,0 +1,30 @@
+# Single-box deployment (any VM: GCP e2-micro/e2-small, Azure B1s, Oracle Always Free): app + Postgres, restart on reboot.
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Optional free HTTPS URL without a domain (Cloudflare quick tunnel):  add `--profile tunnel`.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: nightwatch
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 20 }
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=60"]   # fits a 1 GB VM
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/nightwatch
+      PORT: "8080"
+    ports: ["8080:8080"]
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://app:8080
+    depends_on: [app]
+volumes:
+  pgdata: {}

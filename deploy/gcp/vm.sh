@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# One free VM on Google Cloud (e2-micro, Always Free in us-central1/us-east1/us-west1) running the app and Postgres together.
+#   usage: deploy/gcp/vm.sh <gcp-project-id>        (run from the repo root; needs a .env with POSTGRES_PASSWORD and the model keys)
+set -euo pipefail
+PROJECT="${1:?usage: vm.sh <gcp-project-id>}"
+ZONE="${ZONE:-us-central1-a}"
+NAME="${NAME:-nightwatch}"
+REPO="${REPO:-https://github.com/mahdiyar-A/NightWatch.git}"
+[ -f .env ] || { echo ".env not found: copy .env.example and fill it in"; exit 1; }
+grep -q '^POSTGRES_PASSWORD=.' .env || { echo "set POSTGRES_PASSWORD in .env"; exit 1; }
+
+gcloud config set project "$PROJECT" >/dev/null
+gcloud services enable compute.googleapis.com
+
+gcloud compute instances describe "$NAME" --zone "$ZONE" >/dev/null 2>&1 || \
+gcloud compute instances create "$NAME" --zone "$ZONE" --machine-type e2-micro \
+  --boot-disk-size 30GB --boot-disk-type pd-standard \
+  --image-family debian-12 --image-project debian-cloud --tags nightwatch \
+  --metadata startup-script='#!/bin/bash
+set -e
+if ! command -v docker >/dev/null; then
+  apt-get update -y && apt-get install -y docker.io docker-compose git
+  systemctl enable --now docker
+fi
+if ! swapon --show | grep -q swapfile; then   # 1 GB of RAM is tight for the app plus Postgres
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
+touch /var/lib/nightwatch-ready'
+
+gcloud compute firewall-rules describe nightwatch-web >/dev/null 2>&1 || \
+gcloud compute firewall-rules create nightwatch-web --allow tcp:8080 --target-tags nightwatch
+
+echo "waiting for the VM to finish installing Docker..."
+until gcloud compute ssh "$NAME" --zone "$ZONE" --command "test -f /var/lib/nightwatch-ready" >/dev/null 2>&1; do sleep 10; done
+
+gcloud compute ssh "$NAME" --zone "$ZONE" --command "sudo rm -rf /opt/nightwatch && sudo git clone --depth 1 $REPO /opt/nightwatch && sudo chown -R \$USER /opt/nightwatch"
+gcloud compute scp .env "$NAME:/opt/nightwatch/.env" --zone "$ZONE"
+gcloud compute ssh "$NAME" --zone "$ZONE" --command "cd /opt/nightwatch && sudo docker-compose -f docker-compose.prod.yml --env-file .env up -d --build"
+
+IP="$(gcloud compute instances describe "$NAME" --zone "$ZONE" --format 'get(networkInterfaces[0].accessConfigs[0].natIP)')"
+echo "live at http://$IP:8080"

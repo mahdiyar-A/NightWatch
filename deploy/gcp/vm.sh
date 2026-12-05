@@ -18,7 +18,7 @@ if [ "$DEPLOY_MODE" = "live" ]; then
   grep -q '^NIGHTWATCH_API_KEY=.' .env || { echo "live mode needs NIGHTWATCH_API_KEY in .env"; exit 1; }
   cp .env "$VM_ENV"
 else
-  { grep '^POSTGRES_PASSWORD=' .env; echo "LLM_PROVIDER=fake"; } > "$VM_ENV"
+  { grep '^POSTGRES_PASSWORD=' .env; echo "LLM_PROVIDER=fake"; echo "MAX_PER_HOUR=300"; echo "MAX_PER_WINDOW=30"; } > "$VM_ENV"
 fi
 
 gcloud config set project "$PROJECT" >/dev/null

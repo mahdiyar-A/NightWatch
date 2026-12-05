@@ -86,3 +86,17 @@ jobs:
           done
           docker logs nw
           exit 1
+      - name: Restart mid-run leaves nothing stranded
+        run: |
+          curl -fs -X POST localhost:8080/api/replay/bad_deploy > /dev/null
+          sleep 2
+          docker stop nw
+          docker start nw
+          for i in $(seq 1 60); do curl -fs localhost:8080/healthz > /dev/null && break; sleep 2; done
+          for i in $(seq 1 90); do
+            open=$(curl -fs localhost:8080/api/incidents | python3 -c 'import sys,json; d=json.load(sys.stdin); d=d.get("incidents", d) if isinstance(d, dict) else d; print(sum(1 for x in d if x["status"] in ("new","queued","dispatched","running")))')
+            [ "$open" = "0" ] && echo "all incidents settled" && exit 0
+            sleep 2
+          done
+          docker logs nw
+          exit 1

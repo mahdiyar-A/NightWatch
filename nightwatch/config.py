@@ -60,6 +60,16 @@ def load_dotenv(path: str = ".env") -> None:
         pass
 
 
+def serverless() -> bool:
+    """NIGHTWATCH_SERVERLESS=1: no background loops; work runs inside requests and /api/tick (cron)."""
+    return os.getenv("NIGHTWATCH_SERVERLESS") == "1"
+
+
+def request_budget_s() -> float:
+    """How long one serverless invocation may keep waiting for the runs it started (below the platform limit)."""
+    return env_float("NIGHTWATCH_REQUEST_BUDGET_S", 240.0, 1.0, 900.0)
+
+
 @dataclass(frozen=True)
 class Settings:
     # --- admission (P1) ---

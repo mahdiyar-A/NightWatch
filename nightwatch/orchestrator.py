@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import os
 import socket
+import time
 from dataclasses import asdict
 from pathlib import Path
 
-from .admission import build_request, drain_loop
+from .admission import build_request, drain_loop, drain_once
 from .adapters.registry import build_registry_from_env
 from .agents.contracts import AgentEnv
 from .agents.roles import default_registry
@@ -23,7 +25,7 @@ from .journal import Journal
 from .telemetry import tracer
 from .lab import load_scenario
 from .liveness import (EvidenceReplayGateway, InvestigationStopped, ProgressTracker,
-                       mark_run_failed, request_continuation, run_watched, sweeper_loop)
+                       mark_run_failed, request_continuation, run_watched, sweep_once, sweeper_loop)
 from .llm.factory import build_llm
 from .llm.metered import MeteredLLM
 from .memory import MemoryProvider, after_report as memory_after_report, enabled as memory_enabled
@@ -34,6 +36,34 @@ log = logging.getLogger(__name__)
 
 EFFECT_KINDS = ('slack', 'ticket_comment')
 BACKFILL_MAX_FAILURES = 5     # an incident whose effect creation keeps raising is parked (logged), not retried forever
+
+# Runs started inside the current request (serverless mode): start_run adds its task here when a caller opened a
+# bucket with track_runs(), so that request can wait for exactly the runs it started.
+_STARTED: contextvars.ContextVar[list | None] = contextvars.ContextVar('nightwatch_started_runs', default=None)
+
+
+class track_runs:
+    """Collect the run tasks started inside this block (in this task's context)."""
+
+    def __enter__(self) -> list:
+        self.bucket: list = []
+        self._token = _STARTED.set(self.bucket)
+        return self.bucket
+
+    def __exit__(self, *exc) -> None:
+        _STARTED.reset(self._token)
+
+
+async def wait_runs(tasks: list, deadline: float) -> dict[str, int]:
+    """Wait for the given run tasks until they finish or the monotonic deadline passes. Unfinished runs are NOT
+    cancelled: if the platform then freezes or kills the function, the run's heartbeat stops and the sweeper
+    (a later /api/tick) marks it interrupted, exactly as for a crashed worker."""
+    pending = [t for t in tasks if not t.done()]
+    remaining = deadline - time.monotonic()
+    if pending and remaining > 0:
+        _, still = await asyncio.wait(pending, timeout=remaining)
+        pending = list(still)
+    return {'started': len(tasks), 'finished': len(tasks) - len(pending), 'pending': len(pending)}
 
 
 class NightWatch:
@@ -75,15 +105,53 @@ class NightWatch:
         while self.tasks:
             await asyncio.gather(*list(self.tasks), return_exceptions=True)
 
+    async def effects_pass(self) -> dict[str, bool]:
+        """One backfill + crash recovery + reconcile/dispatch pass. Each phase fails on its own: a broken backfill
+        must not stop crash recovery, reconciliation or dispatch. Returns which phases succeeded."""
+        ok = {}
+        for name, phase in (('backfill', self._backfill_effects), ('recover', self.effects.recover_in_flight),
+                            ('dispatch', self.effects.run_pending)):
+            try:
+                await phase()
+                ok[name] = True
+            except Exception:
+                ok[name] = False
+                log.exception('effect %s phase failed', name)
+        return ok
+
+    async def tick(self, deadline: float) -> dict:
+        """Serverless replacement for the three background loops (called by cron through /api/tick): one sweeper
+        pass, one drain pass, one effects pass, then wait for the runs this tick started until the deadline.
+
+        A serverless function killed by its platform timeout is the same failure as a crashed worker: its runs stop
+        heart-beating and the next tick's sweeper marks them interrupted (the incident becomes unfinished with that
+        stored reason, continuable by a human), and an effect left `started` is declared unknown and reconciled
+        by the effects pass before anything is written again. Nothing here assumes the previous tick finished."""
+        out: dict = {}
+        try:
+            swept = await sweep_once(self.db, self.settings)
+            out['swept'] = {'interrupted': swept.interrupted, 'time_limit': swept.time_limit,
+                            'stale_dispatch': swept.stale_dispatch}
+        except Exception:
+            log.exception('tick sweep failed')
+            out['swept'] = None
+        with track_runs() as started:
+            try:
+                drained = await drain_once(self.db, self.settings, start_run=self.start_run)
+                out['drain'] = {'started': drained.started, 'failed': drained.failed, 'abandoned': drained.abandoned,
+                                'blocked_reason': drained.blocked_reason}
+            except Exception:
+                log.exception('tick drain failed')
+                out['drain'] = None
+        out['effects'] = await self.effects_pass()
+        out['runs'] = await wait_runs(started, deadline)
+        if started and time.monotonic() < deadline:
+            await self.effects_pass()    # settle what the finished runs owe (backfill + dispatch)
+        return out
+
     async def _effect_loop(self):
         while not self.stop_event.is_set():
-            # Each phase fails on its own: a broken backfill must not stop crash recovery, reconciliation or dispatch.
-            for name, phase in (('backfill', self._backfill_effects), ('recover', self.effects.recover_in_flight),
-                                ('dispatch', self.effects.run_pending)):
-                try:
-                    await phase()
-                except Exception:
-                    log.exception('effect %s phase failed', name)
+            await self.effects_pass()
             try:
                 await asyncio.wait_for(self.stop_event.wait(), self.settings.drain_interval_s)
             except TimeoutError:
@@ -131,6 +199,9 @@ class NightWatch:
         task = asyncio.create_task(self._run(run_id, incident_id, request, scenario_name))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        bucket = _STARTED.get()
+        if bucket is not None:
+            bucket.append(task)
         return run_id
 
     async def _run(self, run_id, incident_id, request, scenario_name):

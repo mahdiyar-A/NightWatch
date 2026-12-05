@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # One free VM on Google Cloud (e2-micro, Always Free in us-central1/us-east1/us-west1) running the app and Postgres together,
 # published over HTTPS through a free Cloudflare tunnel (no domain, no open web port on the VM).
-#   usage: [DELETE_AFTER=14d] deploy/gcp/vm.sh <gcp-project-id>        (run from the repo root; needs a .env with POSTGRES_PASSWORD and the model keys)
+#   usage: [DELETE_AT=2026-12-14T05:00:00Z] deploy/gcp/vm.sh <gcp-project-id>        (run from the repo root; needs a .env with POSTGRES_PASSWORD and the model keys)
 set -euo pipefail
 PROJECT="${1:?usage: vm.sh <gcp-project-id>}"
 ZONE="${ZONE:-us-central1-a}"
 NAME="${NAME:-nightwatch}"
-DELETE_AFTER="${DELETE_AFTER:-21d}"   # the VM and its disk delete themselves after this long (e.g. 14d, 36h)
+DELETE_AT="${DELETE_AT:-2026-12-14T05:00:00Z}"   # the VM and its disk delete themselves at this time (UTC); default is the end of Dec 13 US Eastern
 REPO="${REPO:-https://github.com/mahdiyar-A/NightWatch.git}"
 [ -f .env ] || { echo ".env not found: copy .env.example and fill it in"; exit 1; }
 grep -q '^POSTGRES_PASSWORD=.' .env || { echo "set POSTGRES_PASSWORD in .env"; exit 1; }
@@ -18,7 +18,7 @@ gcloud compute instances describe "$NAME" --zone "$ZONE" >/dev/null 2>&1 || \
 gcloud compute instances create "$NAME" --zone "$ZONE" --machine-type e2-micro \
   --boot-disk-size 30GB --boot-disk-type pd-standard \
   --image-family debian-12 --image-project debian-cloud --tags nightwatch \
-  --max-run-duration "$DELETE_AFTER" --instance-termination-action DELETE \
+  --termination-time "$DELETE_AT" --instance-termination-action DELETE \
   --metadata startup-script='#!/bin/bash
 set -e
 if ! command -v docker >/dev/null; then
@@ -45,4 +45,4 @@ for _ in $(seq 1 30); do
   sleep 5
 done
 echo "live at ${URL:-<not ready: run 'sudo docker logs nightwatch_tunnel_1' on the VM>}"
-echo "the VM and its disk delete themselves $DELETE_AFTER after creation"
+echo "the VM and its disk delete themselves at $DELETE_AT (UTC)"

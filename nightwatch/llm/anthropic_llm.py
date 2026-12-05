@@ -73,13 +73,24 @@ class AnthropicLLM:
         if tools:
             kw["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
                            for t in tools]
-            if tool_choice == "any":
-                kw["tool_choice"] = {"type": "any"}
-            elif tool_choice == "none":
+            forced = tool_choice not in ("auto", "", "none")
+            if tool_choice == "none":
                 kw["tool_choice"] = {"type": "none"}
-            elif tool_choice not in ("auto", ""):
-                kw["tool_choice"] = {"type": "tool", "name": tool_choice}
-        resp = await self._call(**kw)
+            elif forced and not getattr(self, "_no_forced_choice", False):
+                kw["tool_choice"] = {"type": "any"} if tool_choice == "any" else {"type": "tool", "name": tool_choice}
+            elif forced:
+                kw["system"] = system + _force_hint(tool_choice)
+        try:
+            resp = await self._call(**kw)
+        except LLMError as e:
+            # Some current models accept only tool_choice auto/none: remember it, ask in words instead, and retry.
+            forced_kind = (kw.get("tool_choice") or {}).get("type")
+            if "tool_choice" not in str(e) or "not supported" not in str(e) or forced_kind not in ("any", "tool"):
+                raise
+            self._no_forced_choice = True
+            kw.pop("tool_choice")
+            kw["system"] = system + _force_hint(tool_choice)
+            resp = await self._call(**kw)
         text = "".join(b.text for b in resp.content if b.type == "text")
         calls = [ToolCall(b.id, b.name, dict(b.input)) for b in resp.content if b.type == "tool_use"]
         usage = Usage(resp.usage.input_tokens, resp.usage.output_tokens)
@@ -94,6 +105,12 @@ class AnthropicLLM:
         if not r.tool_calls:
             raise LLMError("model did not return structured output")
         return schema.model_validate(r.tool_calls[0].args)
+
+
+def _force_hint(tool_choice: str) -> str:
+    if tool_choice == "any":
+        return "\n\nYou must respond by calling one of the provided tools. Do not answer in plain text."
+    return f"\n\nYou must respond by calling the `{tool_choice}` tool. Do not answer in plain text."
 
 
 def _retry_after(e: anthropic.RateLimitError) -> float | None:

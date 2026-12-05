@@ -18,6 +18,7 @@ gcloud compute instances describe "$NAME" --zone "$ZONE" >/dev/null 2>&1 || \
 gcloud compute instances create "$NAME" --zone "$ZONE" --machine-type e2-micro \
   --boot-disk-size 30GB --boot-disk-type pd-standard \
   --image-family debian-12 --image-project debian-cloud --tags nightwatch \
+  --max-run-duration "$DELETE_AFTER" --instance-termination-action DELETE \
   --metadata startup-script='#!/bin/bash
 set -e
 if ! command -v docker >/dev/null; then

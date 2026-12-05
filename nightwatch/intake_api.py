@@ -65,6 +65,27 @@ async def delete_silence(silence_id: int, request: Request, kind: Literal['silen
     return {'deleted': True}
 
 
+class MaintenanceInput(SilenceInput):
+    kind: Literal['maintenance'] = 'maintenance'
+
+
+@router.post('/maintenance', status_code=201)
+async def create_maintenance(body: MaintenanceInput, request: Request):
+    return await create_silence(body, request)
+
+
+@router.get('/maintenance')
+async def list_maintenance(request: Request):
+    worker = _worker(request)
+    rows = await worker.db.fetch('SELECT * FROM maintenance_windows WHERE org=$1 ORDER BY id', worker.settings.org)
+    return [{**dict(row), 'kind': 'maintenance'} for row in rows]
+
+
+@router.delete('/maintenance/{window_id}')
+async def delete_maintenance(window_id: int, request: Request):
+    return await delete_silence(window_id, request, kind='maintenance')
+
+
 @router.get('/intake/stats')
 async def intake_stats(request: Request, hours: float = Query(default=24, gt=0, le=8760)):
     worker = _worker(request)

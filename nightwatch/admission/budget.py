@@ -51,6 +51,16 @@ async def _started_since(conn: asyncpg.Connection, org: str, seconds: float, exc
         org, exclude_id if exclude_id is not None else -1, float(seconds))
 
 
+async def budget_usage(conn: asyncpg.Connection, settings: Settings, org: str) -> dict[str, int]:
+    """The three budgets as used/limit pairs, counted exactly as budget_block_reason counts them (read-only)."""
+    return {
+        "window_used": await _started_since(conn, org, settings.window_seconds, None),
+        "window_limit": settings.max_per_window, "window_seconds": settings.window_seconds,
+        "concurrent_used": await inflight_count(conn, settings, org), "concurrent_limit": settings.max_concurrent,
+        "hour_used": await _started_since(conn, org, 3600, None), "hour_limit": settings.max_per_hour,
+    }
+
+
 async def budget_block_reason(conn: asyncpg.Connection, settings: Settings, org: str,
                               exclude_id: int | None = None) -> str | None:
     """None when one more run may start now, else the queue reason code that explains why not."""

@@ -83,7 +83,11 @@ def test_routes_require_auth_in_protected_mode(monkeypatch):
                 yield r
             else:
                 yield from flat(r.original_router.routes)
+    from starlette.routing import Mount
+    from starlette.staticfiles import StaticFiles
     for route in flat(app.routes):
+        if isinstance(route, Mount) and isinstance(route.app, StaticFiles):
+            continue                           # static console files only: they carry no data
         path = route.path
         if path in {"/", "/healthz"} or path.startswith("/slack/"):
             continue

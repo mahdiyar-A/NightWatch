@@ -18,6 +18,9 @@ class ToolCall:
     id: str
     name: str
     args: dict[str, Any]
+    # Provider-specific data that must be echoed back with the call on the next turn (e.g. Gemini's thought
+    # signature). Opaque to everything except the client that produced it.
+    extra: dict[str, Any] | None = None
 
 
 @dataclass

@@ -3,52 +3,67 @@
 # Tiers are starting hypotheses: the fault lab measures them and the startup probe caps any model that cannot do
 # forced tool calling. Entries whose api_key_env is unset are skipped. Only free-tier models are listed:
 # OpenRouter entries must be `:free` ids (the loader refuses paid ones unless `allow_paid: true`).
+# `rpm` paces requests and `max_concurrent` caps calls in flight, so free-tier limits cause queueing, not 429 storms.
+# Among models of equal capability the lowest `cost` is tried first; the others are the fallback chain.
 models:
-  - name: groq-light             # summaries and the safety judge
-    base_url: https://api.groq.com/openai/v1
-    api_key_env: GROQ_API_KEY
-    model: openai/gpt-oss-20b
-    tier: light
-    cost: 0.2
-  - name: groq-standard          # tool-using investigation and triage
-    base_url: https://api.groq.com/openai/v1
-    api_key_env: GROQ_API_KEY
-    model: qwen/qwen3.8-27b
-    tier: standard
-    cost: 1.0
-  - name: groq-heavy             # cross-evidence synthesis and escalations
-    base_url: https://api.groq.com/openai/v1
-    api_key_env: GROQ_API_KEY
-    model: openai/gpt-oss-120b
-    tier: heavy
-    cost: 3.0
-  - name: gemini-light
+  - name: gemini-light           # summaries and the safety judge
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: GEMINI_API_KEY
     model: gemini-3.5-flash-lite
     tier: light
-    cost: 0.3
-  - name: gemini-standard
+    cost: 0.2
+    rpm: 12
+  - name: gemini-standard        # tool-using investigation and triage (large free token budget)
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: GEMINI_API_KEY
     model: gemini-3.5-flash
     tier: standard
-    cost: 1.2
-  - name: gemini-heavy
+    cost: 0.8
+    rpm: 8
+  - name: gemini-heavy           # cross-evidence synthesis and escalations
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: GEMINI_API_KEY
     model: gemini-3.1-pro-preview
     tier: heavy
     cost: 3.5
+    rpm: 4
+  - name: groq-light
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: openai/gpt-oss-20b
+    tier: light
+    cost: 0.3
+    rpm: 10
+    max_concurrent: 1
+  - name: groq-standard          # small free token-per-minute budget: a fallback, not the first choice
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: qwen/qwen3.8-27b
+    tier: standard
+    cost: 1.0
+    rpm: 10
+    max_concurrent: 1
+  - name: groq-heavy
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: openai/gpt-oss-120b
+    tier: heavy
+    cost: 3.0
+    rpm: 8
+    max_concurrent: 1
   - name: openrouter-standard    # second provider for rate-limit headroom and resilience (free models only)
     base_url: https://openrouter.ai/api/v1
     api_key_env: OPENROUTER_API_KEY
     model: google/gemma-4-31b-it:free
     tier: standard
     cost: 1.1
+    rpm: 8
+    max_concurrent: 1
   - name: openrouter-heavy
     base_url: https://openrouter.ai/api/v1
     api_key_env: OPENROUTER_API_KEY
     model: nvidia/nemotron-3-ultra-550b-a55b:free
     tier: heavy
     cost: 3.2
+    rpm: 6
+    max_concurrent: 1

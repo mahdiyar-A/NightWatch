@@ -100,3 +100,27 @@ async def test_probe_rate_limit_keeps_declared_tier():
     await r.probe()
     assert ps[1].tier == Tier.STANDARD and ps[1].supports_tools           # a rate limit is not a capability verdict
     assert not ps[1].healthy(r.clock())                                    # but it is rested briefly
+
+
+async def test_pacer_spaces_requests_and_caps_concurrency():
+    import asyncio
+    import time
+    ps = profiles()
+    ps[1].rpm = 600.0              # 0.1 s between starts
+    ps[1].max_concurrent = 1
+    r = ModelRouter(ps)
+    t0 = time.monotonic()
+    await asyncio.gather(*[ask(r, "investigator", tools=TOOLS, tool_choice="any") for _ in range(4)])
+    assert time.monotonic() - t0 >= 0.3                       # four calls cannot start closer than 0.1 s apart
+    assert ps[1].calls == 4
+
+
+async def test_exhausted_daily_quota_benches_the_model_until_it_returns():
+    now = [0.0]
+    ps = profiles(mid=FakeLLM(responder=lambda r: (_ for _ in ()).throw(LLMError("quota", retryable=True, retry_after=21900.0))))
+    r = ModelRouter(ps, clock=lambda: now[0])
+    out = await ask(r, "investigator", tools=TOOLS, tool_choice="any")
+    assert out.tool_calls and ps[2].calls == 1                      # escalated for this call
+    assert not ps[1].healthy(now[0]) and not ps[1].healthy(now[0] + 21000)
+    now[0] += 21901
+    assert ps[1].healthy(now[0])

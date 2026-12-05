@@ -20,6 +20,7 @@ report) take over. Relaxed purposes (summarising, the safety judge) may use any 
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
@@ -76,9 +77,44 @@ class Profile:
     calls: int = 0
     escalated_from: int = 0
     usage: Usage = field(default_factory=Usage)
+    # Free tiers throttle hard: pace requests (rpm) and cap concurrent calls so we queue instead of hammering a 429.
+    rpm: float | None = None
+    max_concurrent: int | None = None
+    _pacer: Any = None
+
+    def pacer(self) -> "_Pacer":
+        if self._pacer is None:
+            self._pacer = _Pacer(self.rpm, self.max_concurrent)
+        return self._pacer
 
     def healthy(self, now: float) -> bool:
         return now >= self.unhealthy_until
+
+
+class _Pacer:
+    """Async context manager: at most `max_concurrent` calls in flight and at least 60/rpm seconds between starts."""
+
+    def __init__(self, rpm: float | None, max_concurrent: int | None):
+        self.gap = 60.0 / rpm if rpm else 0.0
+        self.sem = asyncio.Semaphore(max_concurrent) if max_concurrent else None
+        self.lock = asyncio.Lock()
+        self.next_at = 0.0
+
+    async def __aenter__(self):
+        if self.sem:
+            await self.sem.acquire()
+        if self.gap:
+            async with self.lock:
+                now = time.monotonic()
+                wait = max(0.0, self.next_at - now)
+                self.next_at = max(now, self.next_at) + self.gap
+            if wait:
+                await asyncio.sleep(wait)
+        return self
+
+    async def __aexit__(self, *exc):
+        if self.sem:
+            self.sem.release()
 
 
 class ModelRouter:
@@ -120,11 +156,12 @@ class ModelRouter:
         last: Exception | None = None
         for i, p in enumerate(chain):
             try:
-                r = await p.llm.complete(system=system, messages=messages, tools=tools, model=p.model_id,
-                                         max_tokens=max_tokens, tool_choice=tool_choice, purpose=purpose)
+                async with p.pacer():
+                    r = await p.llm.complete(system=system, messages=messages, tools=tools, model=p.model_id,
+                                             max_tokens=max_tokens, tool_choice=tool_choice, purpose=purpose)
             except LLMError as e:
                 last = e
-                self._failed(p, purpose, f"error: {e}", i, len(chain))
+                self._failed(p, purpose, f"error: {e}", i, len(chain), getattr(e, "retry_after", None))
                 continue
             if forced and not r.tool_calls:                # capability failure: asked for a tool call, got prose
                 last = LLMError(f"{p.name} ignored a forced tool call")
@@ -142,11 +179,12 @@ class ModelRouter:
         last: Exception | None = None
         for i, p in enumerate(chain):
             try:
-                out = await p.llm.structured(system=system, messages=messages, schema=schema, model=p.model_id,
-                                             max_tokens=max_tokens, purpose=purpose)
+                async with p.pacer():
+                    out = await p.llm.structured(system=system, messages=messages, schema=schema, model=p.model_id,
+                                                 max_tokens=max_tokens, purpose=purpose)
             except (LLMError, ValidationError, ValueError) as e:
                 last = e
-                self._failed(p, purpose, f"{type(e).__name__}: {e}", i, len(chain))
+                self._failed(p, purpose, f"{type(e).__name__}: {e}", i, len(chain), getattr(e, "retry_after", None))
                 continue
             self._ok(p, Usage(), purpose, escalated=i > 0)
             return out
@@ -162,8 +200,11 @@ class ModelRouter:
         if escalated:
             p.escalated_from += 1
 
-    def _failed(self, p: Profile, purpose: str, why: str, idx: int, total: int) -> None:
+    def _failed(self, p: Profile, purpose: str, why: str, idx: int, total: int, retry_after: float | None = None) -> None:
         p.failures += 1
+        if retry_after and retry_after > 60:        # quota exhausted: stop sending traffic until it returns (cap 24 h)
+            p.unhealthy_until = self.clock() + min(float(retry_after), 86400.0)
+            metrics.inc("llm_quota_exhausted", model=p.name)
         if p.failures >= self.BREAKER_FAILURES:
             p.unhealthy_until = self.clock() + self.BREAKER_COOLDOWN_S
             metrics.inc("llm_breaker_open", model=p.name)
@@ -238,7 +279,7 @@ def load_router(path: str) -> ModelRouter:
             from .openai_compat import OpenAICompatLLM
             llm = OpenAICompatLLM(m["base_url"], key or "not-needed", default_model=m["model"])
         profiles.append(Profile(m["name"], llm, m["model"], Tier.parse(m.get("tier", "standard")),
-                                float(m.get("cost", 1.0))))
+                                float(m.get("cost", 1.0)), rpm=m.get("rpm"), max_concurrent=m.get("max_concurrent")))
     if not profiles:
         raise ValueError(f"no usable models in {path}")
     return ModelRouter(profiles)

@@ -164,7 +164,7 @@ async def authenticate(request: Request, call_next):
     settings = (await _ensure_worker(request.app)).settings
     key = os.getenv('NIGHTWATCH_API_KEY')
     webhook = os.getenv('WEBHOOK_TOKEN') if path.startswith('/alerts/') else None
-    # Vercel Cron sends `Authorization: Bearer $CRON_SECRET`; that secret opens /api/tick and nothing else.
+    # A scheduler sends `Authorization: Bearer $CRON_SECRET`; that secret opens /api/tick and nothing else.
     cron = os.getenv('CRON_SECRET') if path == '/api/tick' else None
     if auth_required(settings) or webhook or cron:
         if not key and not webhook and not cron:

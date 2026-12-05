@@ -1,9 +1,0 @@
-.venv
-.pgdata
-.local
-tests
-.env
-__pycache__
-.pytest_cache
-.hypothesis
-*.egg-info

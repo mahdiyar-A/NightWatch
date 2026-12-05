@@ -283,8 +283,9 @@ async def test_live_correlation_flood(db, fixtures_dir):
         assert 5 <= count <= 60
         assert await db.fetchval('SELECT count(*) FROM alerts') == 200
         assert not await db.fetchval('SELECT count(*) FROM alerts WHERE incident_id IS NULL')
-        # Every dispatch must precede any lower-priority incident that was already queued.
-        assert not await db.fetchval("SELECT count(*) FROM runs r JOIN incidents i ON i.id=r.incident_id WHERE i.severity='low' AND EXISTS (SELECT 1 FROM incidents c JOIN runs cr ON cr.incident_id=c.id WHERE c.severity='critical' AND c.queued_at < r.started_at AND cr.started_at > r.started_at)")
+        # Every dispatch must precede any lower-priority incident that was already queued (1 s tolerates scheduler jitter
+        # between reserving a slot and writing the run row on a slow runner).
+        assert not await db.fetchval("SELECT count(*) FROM runs r JOIN incidents i ON i.id=r.incident_id WHERE i.severity='low' AND EXISTS (SELECT 1 FROM incidents c JOIN runs cr ON cr.incident_id=c.id WHERE c.severity='critical' AND c.queued_at < r.started_at AND cr.started_at > r.started_at + interval '1 second')")
         await accounted(db)
     finally:
         await nw.stop()

@@ -59,7 +59,7 @@
   <text x="715" y="497" text-anchor="middle" font-size="11" fill="#12263f">Read-only sources: Prometheus, Loki, Kubernetes, GitHub, AWS, Datadog, PagerDuty, runbooks</text>
   <!-- core -->
   <rect x="20" y="528" width="965" height="70" rx="6" fill="#12263f"/>
-  <text x="36" y="551" font-size="12" font-weight="700" fill="#f2a33b" letter-spacing="1.5">4  TRANSACTIONAL CORE   5  LIVENESS   6  OBSERVABILITY</text>
+  <text x="36" y="551" font-size="12" font-weight="700" fill="#f2a33b" letter-spacing="1.5">4 TRANSACTIONAL CORE<tspan fill="#5b7390"> · </tspan>5 LIVENESS<tspan fill="#5b7390"> · </tspan>6 OBSERVABILITY</text>
   <text x="36" y="573" font-size="11.5" fill="#fff">PostgreSQL: incidents, alerts, runs, append-only journal, findings, tool calls, cache, effect ledger, memory, policy (15 tables)</text>
   <text x="36" y="590" font-size="11.5" fill="#dfe6ee">Heartbeat thread, progress watchdog, sweeper on the database clock, bounded continuation. One trace per investigation.</text>
   <!-- arrows -->

@@ -18,7 +18,7 @@ An autonomous team of AI agents that investigates your production incidents, pro
 
 ### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
 
-[How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Run it](#run-it-yourself) · [Evaluation guide](docs/EVALUATION.md) · [Docs](#more)
+[The idea](#the-idea) · [How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Tech stack](#tech-stack) · [Run it](#run-it-yourself) · [Evaluation guide](docs/EVALUATION.md) · [Docs](#more)
 
 Try the guided Tour on the live demo. No sign-up, no setup.
 
@@ -43,6 +43,17 @@ The fix is rarely the hard part. Finding the cause is: under pressure, half asle
 
 Handing that job to an AI agent adds new risks of its own. It can be confidently wrong. It can be steered by text hidden in a log line. And the moment it can act, a lost network reply can make it post twice, or never.
 
+## The idea
+
+Run an outage the way a strong on-call team runs one, and hold the AI to a higher standard than a person would hold themselves to at 2 a.m.
+
+- **A team, not a chatbot.** Instead of one model staring at everything, specialists split the case: one reads signals, one reads what shipped, one inspects live state, one checks the runbook, one remembers past incidents. They work at the same time and hand their findings to a lead who writes the answer.
+- **Show the work.** An answer without evidence is a rumor. Every claim in a NightWatch report points to the log line, metric or change behind it, and every cause it dropped stays on the page with the reason.
+- **Doubt on purpose.** Before you see the answer, a separate agent that never saw the team's reasoning tries to break it. It can make NightWatch less sure, never more.
+- **Confidence you can check.** The model never gets to say how sure it is. The number is worked out from the evidence, so a confident tone cannot buy a high score.
+- **Treat sending like money.** Telling a channel the wrong thing twice at 3 a.m. erodes trust fast. Every outward message is recorded like a payment: authorized, sent, confirmed, and never repeated after a crash.
+- **Prove it before you trust it.** A built-in lab replays real failure patterns, including traps, and grades the answers against sealed truth files. New components can run in shadow mode, watched but not acting, until the numbers say they are ready.
+
 ## What NightWatch does for you
 
 - **Takes the first hour off a human.** An alert arrives and a coordinated team of AI investigators goes to work at once: one on logs and metrics, one on what changed and shipped, one on live workload state, one on your runbooks, one on past incidents.
@@ -66,10 +77,14 @@ Handing that job to an AI agent adds new risks of its own. It can be confidently
 5. **Actions happen once.** Held messages wait for approval, and each send is recorded in the effect ledger until its outcome is certain.
 
 <div align="center">
-<img src="docs/img/architecture.svg" alt="NightWatch architecture: intake and admission, investigation, effects, with a transactional core" width="860" />
+<img src="docs/img/flow.svg" alt="From page to proof: alert, triage, six investigators in parallel, synthesis, skeptic, report sent exactly once" width="100%" />
 </div>
 
-## An autonomous agent system you can trust
+The full system diagram, the six planes and the data model are in [Architecture](docs/ARCHITECTURE.md).
+
+## Under the hood
+
+### An autonomous agent system you can trust
 
 NightWatch is built as an agent runtime first and an interface second. The agents act on their own; the architecture is what makes that safe to switch on.
 
@@ -80,7 +95,7 @@ NightWatch is built as an agent runtime first and an interface second. The agent
 - **Failure is a designed state.** Per-model rate pacing, a tier fallback chain across providers, wall-clock limits, a heartbeat watchdog on its own thread, and a sweeper that reclaims runs from dead workers. A run that cannot finish produces a partial report with a recorded reason.
 - **Memory that earns trust.** Past root causes are searchable as hypotheses to test, never as answers, and their trust moves with human feedback.
 
-## Safe by construction
+### Safe by construction
 
 - **Read-only, enforced.** Investigators receive only the intersection of their role's capabilities and the gateway's read-only tools. Mutating tools are unreachable, and a deliberate test target proves it.
 - **Every tool call passes one gateway.** Safety, cache, execution, redaction, size cap and journal, in that order, with every layer failing closed.
@@ -89,7 +104,7 @@ NightWatch is built as an agent runtime first and an interface second. The agent
 - **An audit trail nobody can rewrite.** The run journal rejects edits and deletes at the database level.
 - **It proves itself.** A fault laboratory replays recorded incidents through the real pipeline and grades them against hidden truth files.
 
-## Responsible AI by design
+### Responsible AI by design
 
 - **AI where judgment helps, rules where certainty matters.** Caps, filters, retries, confidence and permissions are plain code.
 - **People have the final say.** Outward posts can wait for a human authorization and an explicit confirm.
@@ -127,6 +142,21 @@ Replay results use recorded model responses, which exercises the full pipeline, 
 <td align="center"><b>Readable on a phone</b></td>
 </tr>
 </table>
+
+## Tech stack
+
+| Layer | Built with |
+|---|---|
+| Service | Python 3.12, FastAPI, Uvicorn, Pydantic, asyncio |
+| State, queue, locks and ledger | PostgreSQL through asyncpg, with psycopg for the heartbeat thread |
+| Models | Anthropic and any OpenAI-compatible endpoint (Gemini, Groq, OpenRouter, Ollama, vLLM), behind a tier-aware router |
+| Agent tools | A read-only tool gateway, a Model Context Protocol server, bashlex for shell parsing, BM25 runbook search |
+| Data sources | Prometheus, Loki, Kubernetes, GitHub, AWS (boto3), Datadog, PagerDuty |
+| Outputs | Slack Web API and ticket comments |
+| Console | Plain JavaScript modules and CSS, no framework, no build step |
+| Observability | OpenTelemetry traces, Prometheus metrics |
+| Quality | pytest, Hypothesis, import-linter layer contracts, GitHub Actions |
+| Shipping | Docker, Docker Compose, Render blueprint, Google Cloud VM script |
 
 ## Run it yourself
 

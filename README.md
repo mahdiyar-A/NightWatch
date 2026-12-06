@@ -15,11 +15,10 @@ An autonomous team of AI agents that investigates your production incidents, pro
 ![Tests](https://img.shields.io/badge/tests-1%2C360%2B-2ea44f)
 ![Scenarios](https://img.shields.io/badge/lab-18%2F18-8a2be2)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
-![Hackathon](https://img.shields.io/badge/Zyrelyx%20Global%20AI%20Hackathon-2026-ffb52e)
 
 ### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
 
-[How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Run it](#run-it-yourself) · [For judges](docs/JUDGES.md) · [Docs](#more)
+[How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Run it](#run-it-yourself) · [Evaluation guide](docs/JUDGES.md) · [Docs](#more)
 
 Try the guided Tour on the live demo. No sign-up, no setup.
 
@@ -152,16 +151,14 @@ pytest                        # the full test suite
 
 To host it, [`render.yaml`](render.yaml) is a one-click Render blueprint, and [`deploy/gcp`](deploy/gcp) sets it up on a small Google Cloud VM.
 
-## Built for the Zyrelyx Global AI Hackathon
+## Where to look
 
-The brief asks for AI agents, multi-agent orchestration and autonomous SaaS that is inspectable, reliable and usable. This is where each part of the rubric is answered:
-
-| Criterion | Where to look |
+| If you want to see | Start here |
 |---|---|
-| Technical architecture and engineering depth | [Architecture](docs/ARCHITECTURE.md), [Agents](docs/AGENTS.md), [Safety](docs/SAFETY.md), [Reliability](docs/RELIABILITY.md) |
-| Innovation and originality | [Why it is different](docs/JUDGES.md#innovation) and the adversarial scenarios in [`fixtures/adv_*`](fixtures) |
-| Real-world utility and scalability | [Integrations and deployment](docs/JUDGES.md#utility) and [Configuration](docs/CONFIGURATION.md) |
-| Execution and demo clarity | The [video](https://www.youtube.com/watch?v=kPDkZ5_WUyM), the live [Tour](https://easily-maple-warnings-peace.trycloudflare.com), and the [3-minute evaluation path](docs/DEMO.md) |
+| How it is built | [Architecture](docs/ARCHITECTURE.md), [Agents](docs/AGENTS.md), [Safety](docs/SAFETY.md), [Reliability](docs/RELIABILITY.md) |
+| What makes it different | [Why it is different](docs/JUDGES.md#innovation) and the adversarial scenarios in [`fixtures/adv_*`](fixtures) |
+| How it fits a real team | [Integrations and deployment](docs/JUDGES.md#utility) and [Configuration](docs/CONFIGURATION.md) |
+| It running | The [video](https://www.youtube.com/watch?v=kPDkZ5_WUyM), the live [Tour](https://easily-maple-warnings-peace.trycloudflare.com), and the [3-minute evaluation path](docs/DEMO.md) |
 
 ## Repository map
 
@@ -183,10 +180,10 @@ NightWatch investigates and reports. It reads your systems with least-privilege 
 
 ## More
 
-[Architecture](docs/ARCHITECTURE.md) · [Agent design](docs/AGENTS.md) · [Safety](docs/SAFETY.md) · [Reliability and the effect ledger](docs/RELIABILITY.md) · [Testing and proof](docs/TESTING.md) · [Demo guide](docs/DEMO.md) · [For judges](docs/JUDGES.md) · [Configuration](docs/CONFIGURATION.md) · [Design decisions](docs/DECISIONS.md) · [Third-party credits](docs/THIRD_PARTY.md)
+[Architecture](docs/ARCHITECTURE.md) · [Agent design](docs/AGENTS.md) · [Safety](docs/SAFETY.md) · [Reliability and the effect ledger](docs/RELIABILITY.md) · [Testing and proof](docs/TESTING.md) · [Demo guide](docs/DEMO.md) · [Evaluation guide](docs/JUDGES.md) · [Configuration](docs/CONFIGURATION.md) · [Design decisions](docs/DECISIONS.md) · [Third-party credits](docs/THIRD_PARTY.md)
 
 ---
 
 <div align="center">
-Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a> for the Zyrelyx Global AI Hackathon. Released under the <a href="LICENSE">MIT License</a>.
+Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a>. Released under the <a href="LICENSE">MIT License</a>.
 </div>

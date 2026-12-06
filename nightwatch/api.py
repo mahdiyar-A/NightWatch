@@ -86,7 +86,7 @@ MAX_ALERT_BODY = 1_000_000         # bytes accepted on /alerts/{source}
 MAX_ALERTS_PER_WEBHOOK = 200        # one batch may not ingest an unbounded number of alerts inside one request
 # Routes that need no API key: liveness probe, the static console files (no data in them; every datum comes from
 # the keyed /api routes), and Slack routes, which authenticate every request with the Slack signing secret instead.
-_OPEN_PATHS = ('/healthz', '/', '/ui')
+_OPEN_PATHS = ('/healthz', '/', '/ui', '/favicon.svg', '/favicon.png', '/favicon.ico')
 _OPEN_PREFIXES = ('/slack/', '/ui/', '/css/', '/js/')
 # Endpoints that start investigations or outward effects (model cost, Slack posts): rate-limited per client.
 # Authorizing an effect or answering "it did not land" (which re-arms a write) also leads to an outward post.
@@ -346,6 +346,17 @@ class _WebFiles(StaticFiles):
 @app.get('/')
 async def index():
     return FileResponse(WEB_DIR / 'index.html')
+
+
+@app.get('/favicon.svg')
+async def favicon():
+    return FileResponse(WEB_DIR / 'favicon.svg', media_type='image/svg+xml')
+
+
+@app.get('/favicon.png')
+@app.get('/favicon.ico', include_in_schema=False)
+async def favicon_png():
+    return FileResponse(Path(__file__).parent / 'assets' / 'icon-192.png', media_type='image/png')
 
 
 # The page links its assets relative to its own URL (./css/..., ./js/...): served at / they resolve to /css and /js,

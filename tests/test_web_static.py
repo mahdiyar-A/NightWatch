@@ -13,7 +13,7 @@ import pytest
 WEB = Path(__file__).resolve().parents[1] / 'nightwatch' / 'web'
 FILES = sorted(p for p in WEB.rglob('*') if p.is_file() and '__pycache__' not in p.parts)
 JS = [p for p in FILES if p.suffix == '.js']
-TEXT_SUFFIXES = {'.html', '.css', '.js'}
+TEXT_SUFFIXES = {'.html', '.css', '.js', '.svg'}
 SVG_NAMESPACE = 'http' + '://www.w3.org/2000/svg'   # an XML namespace name, never fetched
 
 
@@ -65,7 +65,8 @@ def test_no_external_urls():
     for path in FILES:
         text = _text(path).replace(SVG_NAMESPACE, '')
         assert not re.search(r'(?i)\b(?:https?|wss?|ftp):|//[a-z0-9.-]+\.[a-z]{2,}/', text), path.name
-        assert '@import' not in text and 'url(' not in text, path.name
+        assert '@import' not in text, path.name
+        assert path.suffix == '.svg' or 'url(' not in text, path.name   # gradient references inside the icon are local
 
 
 def test_api_key_is_never_in_long_lived_storage_or_urls():

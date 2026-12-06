@@ -41,7 +41,7 @@ nightwatch = "nightwatch.cli:app"
 include = ["nightwatch*"]
 
 [tool.setuptools.package-data]
-nightwatch = ["schema.sql", "roles/*.md", "web/*.html", "web/css/*", "web/js/*", "safety/*.yaml", "correlation/*.yaml"]
+nightwatch = ["schema.sql", "roles/*.md", "web/*.html", "web/*.svg", "assets/*.png", "web/css/*", "web/js/*", "safety/*.yaml", "correlation/*.yaml"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

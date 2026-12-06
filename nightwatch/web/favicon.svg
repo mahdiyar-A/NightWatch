@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NightWatch">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16263b"/>
+      <stop offset="1" stop-color="#080e17"/>
+    </linearGradient>
+    <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe7a3"/>
+      <stop offset="0.45" stop-color="#ffb23e"/>
+      <stop offset="1" stop-color="#e8641a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#ffb23e" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffb23e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="290" r="210" fill="url(#glow)"/>
+  <path d="M206 92 H306 M256 54 V92" fill="none" stroke="#f2a33b" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="256" cy="290" r="150" fill="none" stroke="#f2a33b" stroke-width="26"/>
+  <path d="M256 168 C324 250 324 322 256 372 C188 322 188 250 256 168 Z" fill="url(#fl)"/>
+  <path d="M256 262 C285 298 285 328 256 350 C227 328 227 298 256 262 Z" fill="#fff4cf" fill-opacity="0.85"/>
+</svg>

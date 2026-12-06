@@ -2,7 +2,7 @@
 
 ## Evaluate it in three minutes
 
-Open the live demo and choose the **Tour** tab. No sign-up and no keys. The demo runs a scripted model that is labeled as such in the interface; everything else (intake, queue, tools, gateway, ledger, report) is the real pipeline.
+Open the [live demo](https://nightwatch-p3tv.onrender.com) and choose the **Tour** tab. No sign-up and no keys. It runs on a free server that sleeps when idle, so the first visit can take about a minute. The demo runs a scripted model that is labeled as such in the interface; everything else (intake, queue, tools, gateway, ledger, report) is the real pipeline.
 
 | Step | Do this | What it shows |
 |---|---|---|

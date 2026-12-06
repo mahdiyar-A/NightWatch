@@ -36,7 +36,6 @@ export async function load() {
   const effect = detail?.effects?.find((e) => e.delivery_id === tour.effectId);
   const copies = (slack || []).filter((m) => m.metadata?.event_payload?.delivery_id === tour.effectId).length;
   if (effect && effect.outcome === 'succeeded' && copies === 1) tour.effectSettled = true;
-  if (queue && queue.queued.length) tour.floodQueued = true;
   save();
   return { detail, effect, copies, queue };
 }
@@ -89,7 +88,7 @@ function floodStep(data, ctx) {
   return [el('p', 'Send 40 alerts and view the queue.'),
     button('Send a 40-alert flood', 'flood', async () => {
       const r = await post('/api/flood?n=40');
-      tour.flooded = true; tour.floodQueued = false; save();
+      tour.flooded = true; save();
       return `Sent ${r.sent} alerts; ${r.duplicates} were duplicates.`;
     }, ctx),
     queued.length ? [el('ol.mini-gate', queued.slice(0, 3).map((q) => el('li', el('strong', q.title), gateReason(q)))),
@@ -146,6 +145,6 @@ export function render(data, ctx) {
         [el('p', 'Read the summary, then what was ruled out, struck through right beneath it.'),
           tour.incidentId ? el('a.button', { href: `#/entry/${tour.incidentId}` }, `Open incident #${tour.incidentId}`) : el('p.empty', 'Replay an incident first (step 1).')]),
       step(3, tour.effectSettled, 'Lose a Slack response', effectStep(data, ctx)),
-      step(4, tour.floodQueued, 'Send a 40-alert flood', floodStep(data, ctx)),
+      step(4, tour.flooded, 'Send a 40-alert flood', floodStep(data, ctx)),
       step(5, Boolean(proof), 'Proof', [el('p', 'Lab, crash recovery, and load test results.'), proofBtn, proofPanel()])))];
 }

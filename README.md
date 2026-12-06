@@ -16,11 +16,11 @@ An autonomous team of AI agents that investigates your production incidents, pro
 ![Incident types](https://img.shields.io/badge/incident%20types-18-8a2be2)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
+### [Open the live demo](https://nightwatch-p3tv.onrender.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
 
 [The idea](#the-idea) · [How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Tech stack](#tech-stack) · [Run it](#run-it-yourself) · [Evaluation guide](docs/EVALUATION.md) · [Docs](#more)
 
-Try the guided Tour on the live demo. No sign-up, no setup.
+Try the guided Tour on the live demo. No sign-up, no setup. It runs on a free server that sleeps when nobody is using it, so the first visit can take about a minute to load.
 
 <br />
 
@@ -179,7 +179,7 @@ nightwatch soak               # 200 alerts, hard kill, restart
 pytest                        # the full test suite
 ```
 
-To host it, [`render.yaml`](render.yaml) is a one-click Render blueprint, and [`deploy/gcp`](deploy/gcp) sets it up on a small Google Cloud VM.
+To host it, [`render.yaml`](render.yaml) is a one-click Render blueprint (the live demo runs on it, with a free Neon database), and [`deploy/gcp`](deploy/gcp) sets it up on a small Google Cloud VM.
 
 ## Where to look
 
@@ -188,7 +188,7 @@ To host it, [`render.yaml`](render.yaml) is a one-click Render blueprint, and [`
 | How it is built | [Architecture](docs/ARCHITECTURE.md), [Agents](docs/AGENTS.md), [Safety](docs/SAFETY.md), [Reliability](docs/RELIABILITY.md) |
 | What makes it different | [Why it is different](docs/EVALUATION.md#innovation) and the adversarial scenarios in [`fixtures/adv_*`](fixtures) |
 | How it fits a real team | [Integrations and deployment](docs/EVALUATION.md#utility) and [Configuration](docs/CONFIGURATION.md) |
-| It running | The [video](https://www.youtube.com/watch?v=kPDkZ5_WUyM), the live [Tour](https://easily-maple-warnings-peace.trycloudflare.com), and the [3-minute evaluation path](docs/DEMO.md) |
+| It running | The [video](https://www.youtube.com/watch?v=kPDkZ5_WUyM), the live [Tour](https://nightwatch-p3tv.onrender.com), and the [3-minute evaluation path](docs/DEMO.md) |
 
 ## Repository map
 

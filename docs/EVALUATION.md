@@ -8,7 +8,7 @@ A short path through NightWatch for anyone assessing it: what to check, and wher
 |---|---|
 | What it is | An autonomous incident-investigation platform: parallel AI investigators, a crash-proof action ledger and a built-in fault laboratory |
 | Video | <https://www.youtube.com/watch?v=kPDkZ5_WUyM> (4:04) |
-| Live system | <https://easily-maple-warnings-peace.trycloudflare.com> (open the **Tour** tab) |
+| Live system | <https://nightwatch-p3tv.onrender.com> (open the **Tour** tab; the first visit can take about a minute while the free server wakes up) |
 | Source | About 15,800 lines of Python in 21 subsystem packages, 87 test files |
 | Fast path | [Three-minute evaluation](DEMO.md) |
 

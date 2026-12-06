@@ -19,7 +19,7 @@ An autonomous team of AI agents that investigates your production incidents, pro
 
 ### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
 
-[How it works](#how-it-works) · [Proof](#proof-not-promises) · [For judges](docs/JUDGES.md) · [Documentation](#more)
+[How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Run it](#run-it-yourself) · [For judges](docs/JUDGES.md) · [Docs](#more)
 
 Try the guided Tour on the live demo. No sign-up, no setup.
 
@@ -58,6 +58,18 @@ Handing that job to an AI agent adds new risks of its own. It can be confidently
 <img src="docs/img/report.png" alt="A report with root cause, confidence and ruled-out leads" width="420" />
 </div>
 
+## How it works
+
+1. **An alert arrives** by webhook from Alertmanager, Grafana, PagerDuty, Datadog or plain JSON. It is normalized, deduplicated and correlated into a case, then admitted through the budgeted queue.
+2. **Investigators fan out.** Triage plans the work, and the role-scoped agents read the logs, pull the metrics, check every deploy in the window and inspect live state, round after round.
+3. **The case is synthesized and challenged.** Findings are stored, synthesis builds the report, deterministic analyzers cross-check it, and the skeptic tries to refute it.
+4. **You get the report.** Cause, computed confidence, ruled-out leads and evidence, in the console and in Slack.
+5. **Actions happen once.** Held messages wait for approval, and each send is recorded in the effect ledger until its outcome is certain.
+
+<div align="center">
+<img src="docs/img/architecture.svg" alt="NightWatch architecture: intake and admission, investigation, effects, with a transactional core" width="860" />
+</div>
+
 ## An autonomous agent system you can trust
 
 NightWatch is built as an agent runtime first and an interface second. The agents act on their own; the architecture is what makes that safe to switch on.
@@ -69,9 +81,9 @@ NightWatch is built as an agent runtime first and an interface second. The agent
 - **Failure is a designed state.** Per-model rate pacing, a tier fallback chain across providers, wall-clock limits, a heartbeat watchdog on its own thread, and a sweeper that reclaims runs from dead workers. A run that cannot finish produces a partial report with a recorded reason.
 - **Memory that earns trust.** Past root causes are searchable as hypotheses to test, never as answers, and their trust moves with human feedback.
 
-## Why this approach works
+## Safe by construction
 
-- **Read-only by construction.** Investigators receive only the intersection of their role's capabilities and the gateway's read-only tools. Mutating tools are unreachable, and a deliberate test target proves it.
+- **Read-only, enforced.** Investigators receive only the intersection of their role's capabilities and the gateway's read-only tools. Mutating tools are unreachable, and a deliberate test target proves it.
 - **Every tool call passes one gateway.** Safety, cache, execution, redaction, size cap and journal, in that order, with every layer failing closed.
 - **Untrusted text stays data.** Alert titles, log lines, tickets and runbooks are fenced, screened for injection and never obeyed.
 - **Exactly-once actions.** Every outward action is a state machine with three independent axes: permission, dispatch and outcome. After a lost reply NightWatch looks up what landed before it retries, and an ambiguous result waits for a human instead of being guessed.
@@ -85,18 +97,6 @@ NightWatch is built as an agent runtime first and an interface second. The agent
 - **Secrets never reach a model.** Redaction is deterministic, with no model in the loop.
 - **When it cannot know, it says so.** An unanswerable incident produces a weak-confidence report, not an invention.
 - **Every number is labeled.** Results state whether the model was scripted or real, and failures are published.
-
-## How it works
-
-1. **An alert arrives** by webhook from Alertmanager, Grafana, PagerDuty, Datadog or plain JSON. It is normalized, deduplicated and correlated into a case, then admitted through the budgeted queue.
-2. **Investigators fan out.** Triage plans the work, and the role-scoped agents read the logs, pull the metrics, check every deploy in the window and inspect live state, round after round.
-3. **The case is synthesized and challenged.** Findings are stored, synthesis builds the report, deterministic analyzers cross-check it, and the skeptic tries to refute it.
-4. **You get the report.** Cause, computed confidence, ruled-out leads and evidence, in the console and in Slack.
-5. **Actions happen once.** Held messages wait for approval, and each send is recorded in the effect ledger until its outcome is certain.
-
-<div align="center">
-<img src="docs/img/architecture.svg" alt="NightWatch architecture: intake and admission, investigation, effects, with a transactional core" width="860" />
-</div>
 
 ## Proof, not promises
 
@@ -113,6 +113,21 @@ Replay results use recorded model responses, which exercises the full pipeline, 
 <img src="docs/img/lost-reply.png" alt="A lost Slack reply still means one message" width="420" />
 <img src="docs/img/hard-kill.png" alt="200 alerts and a hard kill, nothing lost" width="420" />
 </div>
+
+## See it
+
+<table>
+<tr>
+<td width="33%"><img src="docs/img/ruled-out.png" alt="Ruled-out causes, struck through with the reason each was dropped" /></td>
+<td width="33%"><img src="docs/img/approval.png" alt="A held Slack message waiting for a person to authorize and confirm it" /></td>
+<td width="33%"><img src="docs/img/phone.png" alt="The console on a phone: the answer first, the rounds, and one-tap approval" /></td>
+</tr>
+<tr>
+<td align="center"><b>What it ruled out</b></td>
+<td align="center"><b>Nothing sent without a yes</b></td>
+<td align="center"><b>Readable on a phone</b></td>
+</tr>
+</table>
 
 ## Run it yourself
 
@@ -134,6 +149,8 @@ nightwatch chaos              # kill a worker mid-send, count messages
 nightwatch soak               # 200 alerts, hard kill, restart
 pytest                        # the full test suite
 ```
+
+To host it, [`render.yaml`](render.yaml) is a one-click Render blueprint, and [`deploy/gcp`](deploy/gcp) sets it up on a small Google Cloud VM.
 
 ## Built for the Zyrelyx Global AI Hackathon
 
@@ -157,6 +174,8 @@ The brief asks for AI agents, multi-agent orchestration and autonomous SaaS that
 | [`runbooks/`](runbooks) | Sample runbooks the investigators search |
 | [`deploy/`](deploy) | Deployment scripts for Google Cloud |
 | [`docs/`](docs) | Architecture and design documents |
+| `Dockerfile`, `docker-compose*.yml`, `render.yaml` | Container image, local and production stacks, one-click Render blueprint |
+| `models.yaml`, `.env.example` | The model fleet and every setting, annotated |
 
 ## Scope
 

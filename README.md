@@ -1,14 +1,20 @@
 <div align="center">
 
-<img src="docs/img/icon.png" width="88" height="88" alt="NightWatch logo" />
+<img src="docs/img/banner.svg" alt="NightWatch. Wake up to the why. An autonomous team of AI agents that investigates production incidents, proves its answer, and tells your team exactly once." width="100%" />
 
-# NightWatch
+<br />
 
-**Wake up to the why.**
+[![CI](https://github.com/mahdiyar-A/NightWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/mahdiyar-A/NightWatch/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/postgres-transactional%20core-4169E1?logo=postgresql&logoColor=white)
+![Autonomous agents](https://img.shields.io/badge/agents-6%20parallel%20roles-ff8a1f)
+![Tests](https://img.shields.io/badge/tests-1%2C360%2B-2ea44f)
+![Scenarios](https://img.shields.io/badge/lab-18%2F18-8a2be2)
+![Hackathon](https://img.shields.io/badge/Zyrelyx%20Global%20AI%20Hackathon-2026-ffb52e)
 
-An autonomous team of AI agents that investigates your production incidents, proves its answer, and tells your team, exactly once.
+### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
 
-[**Open the live demo**](https://easily-maple-warnings-peace.trycloudflare.com) · [**Watch the demo video**](https://www.youtube.com/watch?v=kPDkZ5_WUyM) · [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why) · [How it works](#how-it-works) · [Documentation](#more)
+[How it works](#how-it-works) · [Proof](#proof-not-promises) · [For judges](docs/JUDGES.md) · [Documentation](#more)
 
 Try the guided Tour on the live demo. No sign-up, no setup.
 

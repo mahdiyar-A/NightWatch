@@ -1,7 +1,162 @@
+<div align="center">
+
+<img src="docs/img/icon.png" width="88" height="88" alt="NightWatch logo" />
+
 # NightWatch
 
-Autonomous incident investigator. An alert comes in; scoped AI investigators run in parallel with
-read-only tools and produce an evidence-backed root-cause report before a human opens a laptop.
-Every outward action (Slack post, ticket comment, PR) happens exactly once in effect, even across crashes.
+**Wake up to the why.**
 
-Work in progress. See PLAN.md and DECISIONS.md.
+An autonomous team of AI agents that investigates your production incidents, proves its answer, and tells your team, exactly once.
+
+[**Open the live demo**](https://easily-maple-warnings-peace.trycloudflare.com) · [**Watch the demo video**](https://www.youtube.com/watch?v=kPDkZ5_WUyM) · [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why) · [How it works](#how-it-works) · [Documentation](#more)
+
+Try the guided Tour on the live demo. No sign-up, no setup.
+
+<br />
+
+<img src="docs/img/hero.png" alt="NightWatch: 18 incident types, 200 alerts through a hard kill with none lost, one message even through a crash" width="860" />
+
+</div>
+
+---
+
+## The problem
+
+Production does not break at a convenient hour. When it does, the first hour is the same every time: someone is paged, opens a laptop, and starts switching between the metrics dashboard, the log search, the deploy history, a cluster shell, the runbook and a chat thread, trying to work out *why*.
+
+That hour is expensive, and it is common:
+
+- More than 90% of mid-size and large enterprises say one hour of downtime costs over **$300,000**, and 41% put it between **$1 million and $5 million** ([ITIC, 2024 Hourly Cost of Downtime survey](https://itic-corp.com/itic-2024-hourly-cost-of-downtime-report/)).
+- **57%** of organizations say their most recent major outage cost more than $100,000, and 1 in 5 say more than $1 million ([Uptime Institute, Annual Outage Analysis](https://uptimeinstitute.com/about-ui/press-releases/uptime-announces-annual-outage-analysis-report-2026)).
+
+The fix is rarely the hard part. Finding the cause is: under pressure, half asleep, with forty alerts firing about one problem, and with a runbook that may be out of date.
+
+Handing that job to an AI agent adds new risks of its own. It can be confidently wrong. It can be steered by text hidden in a log line. And the moment it can act, a lost network reply can make it post twice, or never.
+
+## What NightWatch does for you
+
+- **Takes the first hour off a human.** An alert arrives and a coordinated team of AI investigators goes to work at once: one on logs and metrics, one on what changed and shipped, one on live workload state, one on your runbooks, one on past incidents.
+- **Gives you the why, not a guess.** The report names the root cause, rates its own confidence, and links every claim to the exact log line, metric or change that supports it.
+- **Shows what it ruled out.** Dead ends stay on the page, struck through, with the reason each was dropped, so nobody chases them twice.
+- **Handles the flood.** Duplicates are ignored, related alerts fold into a single case (scored by service topology, time and similarity), and a budgeted queue keeps one outage from starving the rest.
+- **Tells your team once.** The finding reaches Slack and your ticket exactly once, even if the server is killed in the middle of sending.
+- **Covers up to 18 kinds of incident,** from bad deploys and out-of-memory kills to expired certificates, DNS failures and exhausted connection pools, including the traps real outages set: a stale runbook, a fix that was merged but never deployed, a blip that resolved itself.
+
+<div align="center">
+<img src="docs/img/investigators.png" alt="Investigators working a case in parallel rounds" width="420" />
+<img src="docs/img/report.png" alt="A report with root cause, confidence and ruled-out leads" width="420" />
+</div>
+
+## An autonomous agent system you can trust
+
+NightWatch is built as an agent runtime first and an interface second. The agents act on their own; the architecture is what makes that safe to switch on.
+
+- **Multi-agent orchestration.** Six role-scoped investigators run in parallel under a deterministic dispatcher: triage, parallel wave, synthesis, at most one follow-up wave, verification, report. Every stage is wrapped so the caller always receives a report, even if a stage fails.
+- **The model proposes, deterministic code disposes.** Plans are bounded by pure-function filters. Confidence is computed from evidence in code, never declared by the model. Citations that do not exist are rejected.
+- **Tool calling with structured outputs.** Every investigator ends with a validated findings document and gets the validator's exact error text back to correct itself a bounded number of times.
+- **A second, isolated agent argues against the answer.** The skeptic sees only the alert, the leading hypothesis and its cited records, and can only lower confidence.
+- **Failure is a designed state.** Per-model rate pacing, a tier fallback chain across providers, wall-clock limits, a heartbeat watchdog on its own thread, and a sweeper that reclaims runs from dead workers. A run that cannot finish produces a partial report with a recorded reason.
+- **Memory that earns trust.** Past root causes are searchable as hypotheses to test, never as answers, and their trust moves with human feedback.
+
+## Why this approach works
+
+- **Read-only by construction.** Investigators receive only the intersection of their role's capabilities and the gateway's read-only tools. Mutating tools are unreachable, and a deliberate test target proves it.
+- **Every tool call passes one gateway.** Safety, cache, execution, redaction, size cap and journal, in that order, with every layer failing closed.
+- **Untrusted text stays data.** Alert titles, log lines, tickets and runbooks are fenced, screened for injection and never obeyed.
+- **Exactly-once actions.** Every outward action is a state machine with three independent axes: permission, dispatch and outcome. After a lost reply NightWatch looks up what landed before it retries, and an ambiguous result waits for a human instead of being guessed.
+- **An audit trail nobody can rewrite.** The run journal rejects edits and deletes at the database level.
+- **It proves itself.** A fault laboratory replays recorded incidents through the real pipeline and grades them against hidden truth files.
+
+## Responsible AI by design
+
+- **AI where judgment helps, rules where certainty matters.** Caps, filters, retries, confidence and permissions are plain code.
+- **People have the final say.** Outward posts can wait for a human authorization and an explicit confirm.
+- **Secrets never reach a model.** Redaction is deterministic, with no model in the loop.
+- **When it cannot know, it says so.** An unanswerable incident produces a weak-confidence report, not an invention.
+- **Every number is labeled.** Results state whether the model was scripted or real, and failures are published.
+
+## How it works
+
+1. **An alert arrives** by webhook from Alertmanager, Grafana, PagerDuty, Datadog or plain JSON. It is normalized, deduplicated and correlated into a case, then admitted through the budgeted queue.
+2. **Investigators fan out.** Triage plans the work, and the role-scoped agents read the logs, pull the metrics, check every deploy in the window and inspect live state, round after round.
+3. **The case is synthesized and challenged.** Findings are stored, synthesis builds the report, deterministic analyzers cross-check it, and the skeptic tries to refute it.
+4. **You get the report.** Cause, computed confidence, ruled-out leads and evidence, in the console and in Slack.
+5. **Actions happen once.** Held messages wait for approval, and each send is recorded in the effect ledger until its outcome is certain.
+
+<div align="center">
+<img src="docs/img/architecture.svg" alt="NightWatch architecture: intake and admission, investigation, effects, with a transactional core" width="860" />
+</div>
+
+## Proof, not promises
+
+| What was measured | Result | Where it is recorded |
+|---|---|---|
+| Replayed incidents, direct and through real adapter protocols | **18 of 18**, 0 confidently wrong | [`lab/`](lab) |
+| Real process kills during a Slack send | **6 of 6**, exactly one message each | [`chaos/RESULTS.md`](chaos/RESULTS.md) |
+| 200 alerts and a hard kill, then restart | **0** stuck, **0** duplicate effects, effects completed on **126 of 126** investigated incidents | [`soak/RESULTS.json`](soak/RESULTS.json) |
+| Automated tests | **1,360+** cases across 87 files, including property-based and fuzz suites | [`tests/`](tests) |
+
+Replay results use recorded model responses, which exercises the full pipeline, tools, gateway, ledger and grader. The laboratory also has a real-model mode that records every attempt and separates provider failures from graded ones. Details: [docs/TESTING.md](docs/TESTING.md).
+
+<div align="center">
+<img src="docs/img/lost-reply.png" alt="A lost Slack reply still means one message" width="420" />
+<img src="docs/img/hard-kill.png" alt="200 alerts and a hard kill, nothing lost" width="420" />
+</div>
+
+## Run it yourself
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:8080> and use the **Tour** tab. The default mode is a labeled scripted model, so no keys are needed. To run with real models, copy `.env.example` to `.env`, set `NIGHTWATCH_API_KEY` and a provider key, and set `LLM_PROVIDER`.
+
+From source (Python 3.12+ and Postgres, or use the built-in dev cluster):
+
+```bash
+pip install -e ".[dev]"
+nightwatch serve              # the service and console
+nightwatch replay bad_deploy  # replay a recorded incident
+nightwatch flood 40           # send 40 alerts at once
+nightwatch lab run            # grade all 18 scenarios
+nightwatch chaos              # kill a worker mid-send, count messages
+nightwatch soak               # 200 alerts, hard kill, restart
+pytest                        # the full test suite
+```
+
+## Built for the Zyrelyx Global AI Hackathon
+
+The brief asks for AI agents, multi-agent orchestration and autonomous SaaS that is inspectable, reliable and usable. This is where each part of the rubric is answered:
+
+| Criterion | Where to look |
+|---|---|
+| Technical architecture and engineering depth | [Architecture](docs/ARCHITECTURE.md), [Agents](docs/AGENTS.md), [Safety](docs/SAFETY.md), [Reliability](docs/RELIABILITY.md) |
+| Innovation and originality | [Why it is different](docs/JUDGES.md#innovation) and the adversarial scenarios in [`fixtures/adv_*`](fixtures) |
+| Real-world utility and scalability | [Integrations and deployment](docs/JUDGES.md#utility) and [Configuration](docs/CONFIGURATION.md) |
+| Execution and demo clarity | The [video](https://www.youtube.com/watch?v=kPDkZ5_WUyM), the live [Tour](https://easily-maple-warnings-peace.trycloudflare.com), and the [3-minute evaluation path](docs/DEMO.md) |
+
+## Repository map
+
+| Path | What lives there |
+|---|---|
+| [`nightwatch/`](nightwatch) | The service: intake, admission, correlation, agents, dispatch, synthesis, verification, gateway, safety, effects, liveness, memory, adapters, console |
+| [`tests/`](tests) | 87 test files: unit, integration, property-based, fuzz, crash matrix, architecture rules |
+| [`fixtures/`](fixtures) | 18 replayable incident scenarios, 6 of them adversarial |
+| [`lab/`](lab), [`chaos/`](chaos), [`soak/`](soak) | Recorded proof runs and the regression baselines |
+| [`runbooks/`](runbooks) | Sample runbooks the investigators search |
+| [`deploy/`](deploy) | Deployment scripts for Google Cloud |
+| [`docs/`](docs) | Architecture and design documents |
+
+## Scope
+
+NightWatch investigates and reports. It reads your systems with least-privilege credentials, and it never changes them: the only things it writes are the Slack message and ticket comment it is authorized to send.
+
+## More
+
+[Architecture](docs/ARCHITECTURE.md) · [Agent design](docs/AGENTS.md) · [Safety](docs/SAFETY.md) · [Reliability and the effect ledger](docs/RELIABILITY.md) · [Testing and proof](docs/TESTING.md) · [Demo guide](docs/DEMO.md) · [For judges](docs/JUDGES.md) · [Configuration](docs/CONFIGURATION.md) · [Design decisions](docs/DECISIONS.md) · [Third-party credits](docs/THIRD_PARTY.md)
+
+---
+
+<div align="center">
+Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a> for the Zyrelyx Global AI Hackathon.
+</div>

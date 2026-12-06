@@ -89,8 +89,8 @@ def test_routes_require_auth_in_protected_mode(monkeypatch):
         if isinstance(route, Mount) and isinstance(route.app, StaticFiles):
             continue                           # static console files only: they carry no data
         path = route.path
-        if path in {"/", "/healthz"} or path.startswith("/slack/"):
-            continue
+        if path in {"/", "/healthz", "/favicon.svg", "/favicon.png", "/favicon.ico"} or path.startswith("/slack/"):
+            continue                           # the page and its icon carry no data
         path = re.sub(r"\{[^}]+\}", "1", path)
         for method in route.methods or ():
             assert client.request(method, path).status_code == 401, (method, path)

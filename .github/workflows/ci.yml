@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t nightwatch .
-  # Replays the twelve scripted scenarios twice (fixtures read directly, and through the real Prometheus/Loki/
+  # Replays the eighteen scripted scenarios twice (fixtures read directly, and through the real Prometheus/Loki/
   # Kubernetes/GitHub adapters over an emulated wire server) and fails if any scenario passes fewer runs, gains a
   # confidently-wrong run, or touches fewer of its expected sources than the committed baseline. The scripted model
   # checks the harness and the adapters, not model quality.

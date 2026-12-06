@@ -1,8 +1,12 @@
 <div align="center">
 
-<img src="docs/img/banner.svg" alt="NightWatch. Wake up to the why. An autonomous team of AI agents that investigates production incidents, proves its answer, and tells your team exactly once." width="100%" />
+<img src="docs/img/icon.png" width="88" height="88" alt="NightWatch logo" />
 
-<br />
+# NightWatch
+
+**Wake up to the why.**
+
+An autonomous team of AI agents that investigates your production incidents, proves its answer, and tells your team, exactly once.
 
 [![CI](https://github.com/mahdiyar-A/NightWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/mahdiyar-A/NightWatch/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -21,7 +25,7 @@ Try the guided Tour on the live demo. No sign-up, no setup.
 
 <br />
 
-<img src="docs/img/hero.png" alt="NightWatch: 18 incident types, 200 alerts through a hard kill with none lost, one message even through a crash" width="860" />
+<img src="docs/img/hero.png" alt="NightWatch: wake up to the why. An incident report with root cause, evidence and ruled-out causes, a single Slack message, and an approval prompt" width="100%" />
 
 </div>
 

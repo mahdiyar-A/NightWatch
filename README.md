@@ -24,7 +24,7 @@ Try the guided Tour on the live demo. No sign-up, no setup.
 
 <br />
 
-<img src="docs/img/hero.png" alt="NightWatch: wake up to the why. A root-cause report with proof, ruled-out causes and confidence, a message sent to the on-call channel, and the investigation rounds timeline, over a faint 2 a.m. terminal" width="100%" />
+<img src="docs/img/nightwatch-hero.png" alt="NightWatch: wake up to the why. A root-cause report with proof, ruled-out causes and confidence, a message sent to the on-call channel, and the investigation rounds timeline, over a faint 2 a.m. terminal" width="100%" />
 
 </div>
 

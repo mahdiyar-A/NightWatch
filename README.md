@@ -13,7 +13,7 @@ An autonomous team of AI agents that investigates your production incidents, pro
 ![PostgreSQL](https://img.shields.io/badge/postgres-transactional%20core-4169E1?logo=postgresql&logoColor=white)
 ![Autonomous agents](https://img.shields.io/badge/agents-6%20parallel%20roles-ff8a1f)
 ![Tests](https://img.shields.io/badge/tests-1%2C360%2B-2ea44f)
-![Scenarios](https://img.shields.io/badge/lab-18%2F18-8a2be2)
+![Incident types](https://img.shields.io/badge/incident%20types-18-8a2be2)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 ### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)

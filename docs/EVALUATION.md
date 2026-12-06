@@ -50,4 +50,4 @@ A short path through NightWatch for anyone assessing it: what to check, and wher
 
 ## How the results were produced
 
-Replay results use recorded model responses, which exercises the full pipeline, tools, gateway, ledger and grader. Each result file states what ran. The laboratory also has a real-model mode that records every attempt and separates provider failures from graded failures. No number in this repository is projected or hand-entered.
+Replay results use recorded model responses, which exercises the full pipeline, tools, gateway, ledger and grader. Each result file states what ran. The laboratory also has a real-model mode that records every attempt and counts the ones that never reached grading separately, by their recorded cause (provider error, time limit, stall or other). No number in this repository is projected or hand-entered.

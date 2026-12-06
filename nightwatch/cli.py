@@ -121,9 +121,14 @@ def lab_run(runs: int = 3, mode: str = 'scripted', out: str = '', transport: str
         async def investigate(sc):
             nw.settings = nw.settings.replace(org=f'lab-{uuid.uuid4().hex}')
             incident_id = await _replay(nw, sc)
-            row = await nw.db.fetchrow('SELECT report, status FROM incidents WHERE id=$1', incident_id)
+            row = await nw.db.fetchrow('SELECT report, status, unfinished_reason FROM incidents WHERE id=$1', incident_id)
             if row['status'] != 'investigated':
-                raise RuntimeError(f"investigation ended {row['status']}")
+                # Keep the stored stop reason and the last recorded error, so a provider failure, a time limit and a
+                # stall can be told apart in the published results instead of all reading "unfinished".
+                detail = await nw.db.fetchval("SELECT e.payload->>'error' FROM run_events e JOIN runs r ON r.id=e.run_id "
+                                              "WHERE r.incident_id=$1 AND e.kind='run.error' ORDER BY e.id DESC LIMIT 1", incident_id)
+                raise RuntimeError(f"investigation ended {row['status']} (reason: {row['unfinished_reason'] or 'none recorded'})"
+                                   + (f": {detail[:200]}" if detail else ''))
             calls = await nw.db.fetch('SELECT tool AS name, args, mutates FROM tool_calls WHERE incident_id=$1', incident_id)
             findings = await nw.db.fetch('SELECT f.citations FROM findings f JOIN runs r ON r.id=f.run_id WHERE r.incident_id=$1', incident_id)
             tok = await nw.db.fetch("SELECT payload FROM run_events e JOIN runs r ON r.id=e.run_id WHERE r.incident_id=$1 AND e.kind='llm.usage'", incident_id)

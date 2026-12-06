@@ -357,3 +357,29 @@ async def test_github_client_refuses_merge_and_maps_statuses():
     with pytest.raises(AlreadyExists):
         await gh.create_branch("o/r", "b", "sha")
     assert await gh.branch_head("o/r", "missing") is None
+
+
+# ------------------------------------------------------------------ provider call deadline
+async def test_a_provider_call_past_its_deadline_is_unknown_not_resent(db):
+    """A send that hangs is cut at the call deadline and recorded `unknown` (it may have landed), so it finishes
+    before any recoverer could declare the attempt crashed, and nothing re-sends it blindly."""
+    import asyncio
+
+    class SlowSlack(FakeSlack):
+        async def post_message(self, channel, text, metadata, blocks=None):
+            await asyncio.sleep(5)
+            return await super().post_message(channel, text, metadata, blocks)
+
+    slack = SlowSlack()
+    ex = make(db, slack=slack, call_deadline_s=0.2)
+    eff = await new_slack_effect(ex)
+    row = await ex.dispatch_effect(eff.delivery_id)
+    assert row.outcome == Outcome.UNKNOWN and "exceeded" in row.errors[-1]["message"]
+    await ex.run_pending()
+    assert slack.count() == 0
+
+
+def test_stale_threshold_must_cover_the_call_deadline(db):
+    with pytest.raises(ValueError):
+        EffectExecutor(db, [SlackEffects(FakeSlack())], inflight_stale_s=40, call_deadline_s=30)
+    EffectExecutor(db, [SlackEffects(FakeSlack())])           # production defaults: 120 s stale, 30 s per call

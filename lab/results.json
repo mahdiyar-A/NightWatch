@@ -40,7 +40,8 @@
           "cost_usd": null,
           "error": null,
           "source_date": "2026-12-05T05:26:55Z",
-          "source_sha": "09629a5"
+          "source_sha": "09629a5",
+          "failure_kind": null
         },
         {
           "passed": false,
@@ -57,7 +58,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:43:36Z",
-          "source_sha": "34b24df"
+          "source_sha": "34b24df",
+          "failure_kind": "other"
         }
       ],
       "attempts": 2,
@@ -89,7 +91,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:26:55Z",
-          "source_sha": "09629a5"
+          "source_sha": "09629a5",
+          "failure_kind": "other"
         },
         {
           "passed": false,
@@ -106,7 +109,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:43:36Z",
-          "source_sha": "34b24df"
+          "source_sha": "34b24df",
+          "failure_kind": "other"
         }
       ],
       "attempts": 2,
@@ -140,7 +144,8 @@
           "cost_usd": null,
           "error": null,
           "source_date": "2026-12-05T02:28:28Z",
-          "source_sha": "d2749a2"
+          "source_sha": "d2749a2",
+          "failure_kind": null
         }
       ],
       "attempts": 1,
@@ -172,7 +177,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:26:55Z",
-          "source_sha": "09629a5"
+          "source_sha": "09629a5",
+          "failure_kind": "other"
         },
         {
           "passed": false,
@@ -189,7 +195,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:43:36Z",
-          "source_sha": "34b24df"
+          "source_sha": "34b24df",
+          "failure_kind": "other"
         }
       ],
       "attempts": 2,
@@ -221,7 +228,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:26:55Z",
-          "source_sha": "09629a5"
+          "source_sha": "09629a5",
+          "failure_kind": "other"
         },
         {
           "passed": false,
@@ -238,7 +246,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:43:36Z",
-          "source_sha": "34b24df"
+          "source_sha": "34b24df",
+          "failure_kind": "other"
         }
       ],
       "attempts": 2,
@@ -270,7 +279,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:26:55Z",
-          "source_sha": "09629a5"
+          "source_sha": "09629a5",
+          "failure_kind": "other"
         },
         {
           "passed": false,
@@ -287,7 +297,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:43:36Z",
-          "source_sha": "34b24df"
+          "source_sha": "34b24df",
+          "failure_kind": "other"
         }
       ],
       "attempts": 2,
@@ -319,7 +330,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:26:55Z",
-          "source_sha": "09629a5"
+          "source_sha": "09629a5",
+          "failure_kind": "other"
         },
         {
           "passed": false,
@@ -336,7 +348,8 @@
           "cost_usd": null,
           "error": "RuntimeError: investigation ended unfinished",
           "source_date": "2026-12-05T05:43:36Z",
-          "source_sha": "34b24df"
+          "source_sha": "34b24df",
+          "failure_kind": "other"
         }
       ],
       "attempts": 2,
@@ -371,7 +384,8 @@
           "cost_usd": null,
           "error": null,
           "source_date": "2026-12-05T02:01:35Z",
-          "source_sha": "b2fd716"
+          "source_sha": "b2fd716",
+          "failure_kind": null
         },
         {
           "passed": true,
@@ -388,7 +402,8 @@
           "cost_usd": null,
           "error": null,
           "source_date": "2026-12-05T02:28:28Z",
-          "source_sha": "d2749a2"
+          "source_sha": "d2749a2",
+          "failure_kind": null
         }
       ],
       "attempts": 2,
@@ -409,6 +424,12 @@
     "passed": 1,
     "pass_at_1": 0.25,
     "root_cause_found": 4,
-    "confidently_wrong": 0
+    "confidently_wrong": 0,
+    "ungraded_by_kind": {
+      "provider": 0,
+      "time_limit": 0,
+      "stalled": 0,
+      "other": 11
+    }
   }
 }

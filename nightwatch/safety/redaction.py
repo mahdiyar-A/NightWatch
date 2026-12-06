@@ -11,10 +11,10 @@ Properties:
 * size-capped: at most `max_chars` (+ an overlap window) is scanned; text past the cut is
   dropped, and a secret that straddles the cut is found inside the overlap window and
   replaced whole, so not even its prefix survives;
-* FAIL OPEN: an internal error returns the input (cut to `max_chars`) and bumps the
-  `redaction_failures` metric. Redaction is defence in depth behind read-only tools and
-  scoped access; refusing every tool result on a redactor bug would blind the investigation,
-  so availability wins here, loudly.
+* FAIL CLOSED: an internal error replaces the whole text with `REDACTION_FAILED` and bumps the
+  `redaction_failures` metric. A redactor bug costs one tool result, never a leaked secret: the
+  model and the database see the placeholder, and the investigation carries on with the other
+  results. One broken rule is skipped and counted while the remaining rules still run.
 
 Applied at three hooks: gateway output, before DB persistence of messages, and before
 stored transcripts (`redact` / `redact_obj` are the public entry points).
@@ -288,8 +288,11 @@ def _redact(text: str, max_chars: int | None) -> str:
     return "".join(out)
 
 
+REDACTION_FAILED = PLACEHOLDER_PREFIX + "redaction-error] (content withheld: the redactor failed on it)"
+
+
 def redact(text: Any, max_chars: int | None = None) -> str:
-    """Replace secrets with `[REDACTED:<rule>]`. Never raises (fails open, see module doc)."""
+    """Replace secrets with `[REDACTED:<rule>]`. Never raises (fails closed, see module doc)."""
     if text is None:
         return ""
     if not isinstance(text, str):
@@ -299,10 +302,10 @@ def redact(text: Any, max_chars: int | None = None) -> str:
     try:
         return _redact(text, max_chars)
     except Exception:
-        # FAIL OPEN (deliberate, see module docstring). Never log the text itself.
+        # FAIL CLOSED (see module docstring). Never log the text itself.
         metrics.inc("redaction_failures")
-        log.error("redaction failed; passing text through unredacted (fail-open), chars=%d", len(text))
-        return text if max_chars is None else text[:max_chars]
+        log.error("redaction failed; content withheld (fail-closed), chars=%d", len(text))
+        return REDACTION_FAILED
 
 
 def redact_obj(obj: Any) -> Any:
@@ -311,12 +314,13 @@ def redact_obj(obj: Any) -> Any:
     Values are also judged by their KEY, which a per-string scan never sees: a string under a
     credential-named key (`password`, `api_token`, `DB_PASS`, `Authorization`, ...) and the
     `value` of a `{"name": <credential-named>, "value": ...}` pair (Kubernetes env, Helm values)
-    become `[REDACTED:sensitive-key]` whatever they look like. Never raises (fails open)."""
+    become `[REDACTED:sensitive-key]` whatever they look like. Never raises: a structural failure falls back to
+    per-string redaction, which itself fails closed."""
     try:
         return _redact_obj(obj, 0)
     except Exception:
         metrics.inc("redaction_failures")
-        log.error("structural redaction failed; falling back to per-string redaction (fail-open)")
+        log.error("structural redaction failed; falling back to per-string redaction")
         return _redact_strings(obj)
 
 

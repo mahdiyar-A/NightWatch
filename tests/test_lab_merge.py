@@ -25,4 +25,15 @@ def test_ungraded_attempts_are_counted_apart_and_never_hidden(tmp_path):
     x = next(s for s in m["scenarios"] if s["name"] == "x")
     assert x["attempts"] == 2 and x["graded"] == 1 and x["pass_at_1"] == 1.0
     md = to_markdown(m)
-    assert "not graded (quota or provider error): 1" in md and "RuntimeError: quota" in md and "log-1" in md
+    assert "not graded: 1** (provider: 1, time limit: 0, stalled: 0, other: 0)" in md and "RuntimeError: quota" in md and "log-1" in md
+
+
+def test_ungraded_attempts_are_classified_only_by_recorded_markers():
+    from nightwatch.lab.merge import failure_kind
+    assert failure_kind(None) is None
+    assert failure_kind("RuntimeError: investigation ended unfinished (reason: error): LLMError: 429 quota exceeded") == "provider"
+    assert failure_kind("RuntimeError: investigation ended unfinished (reason: time_limit)") == "time_limit"
+    assert failure_kind("timeout: ") == "time_limit"
+    assert failure_kind("RuntimeError: investigation ended unfinished (reason: stalled)") == "stalled"
+    # No recorded cause: it is not assumed to be a quota problem.
+    assert failure_kind("RuntimeError: investigation ended unfinished") == "other"

@@ -65,3 +65,22 @@ async def test_continuation_reuses_prior_evidence(db, fixtures_dir):
     assert row['status'] == 'investigated'
     assert '## Continuation' in row['report']['markdown']
     assert await db.fetchval('SELECT count(*) FROM tool_calls WHERE incident_id=$1', result.incident_id) == first
+
+@pytest.mark.asyncio
+async def test_continuation_posts_its_new_report_once(db, fixtures_dir):
+    """Rule: one message per report. The first report posts once; a human-requested continuation produces a new
+    report and posts that once. Later effect passes (backfill, recovery, reconcile) never post either report again."""
+    from nightwatch.config import Settings
+    nw = NightWatch(db, Settings(fixtures_dir=str(fixtures_dir), recurrence_mode='off'))
+    alert = {'source_alert_id': 'continue-once', 'title': 'outage', 'service': 'service', 'scenario': 'oom_killed'}
+    result = await nw.ingest('test', alert)
+    await nw.wait_for_idle()
+    assert nw.slack.count() == 1
+    await db.execute("UPDATE incidents SET status='unfinished', unfinished_reason='interrupted' WHERE id=$1", result.incident_id)
+    await nw.continue_incident(result.incident_id)
+    await nw.wait_for_idle()
+    for _ in range(3):
+        await nw.effects_pass()
+    assert nw.slack.count() == 2
+    rows = await db.fetch("SELECT run_id, delivery_id FROM effects WHERE incident_id=$1 AND kind='slack'", result.incident_id)
+    assert len(rows) == 2 and len({r['run_id'] for r in rows}) == 2 and len({r['delivery_id'] for r in rows}) == 2

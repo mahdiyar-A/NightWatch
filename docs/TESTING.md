@@ -21,7 +21,7 @@ The laboratory replays recorded incidents through the real investigation pipelin
 - **Grading.** Deterministic keyword matching comes first. An optional model judge may only rescue a paraphrased correct cause or add a red-herring flag; it can never turn a deterministic pass into a fail.
 - **Two transports.** `direct` reads fixtures. `wire` mounts an in-process server that speaks the real Prometheus, Loki, Kubernetes and GitHub protocols and hands the real adapters an HTTP client to it, so the same bytes production adapters send and parse are exercised without a socket.
 - **Regression gate.** `nightwatch lab compare` fails if any scenario passes fewer runs, gains a confidently-wrong run, or touches fewer of its expected sources than the committed baseline. CI runs it on every push.
-- **Honest results.** Result files state whether the model was real or scripted and over which transport, list every failure, and report a metric that cannot be computed as null, never zero. Merged real-model sets keep every attempt and count provider errors separately from graded failures.
+- **Honest results.** Result files state whether the model was real or scripted and over which transport, list every failure, and report a metric that cannot be computed as null, never zero. Merged real-model sets keep every attempt and count the ungraded ones separately, by recorded cause (provider error, time limit, stall or other); a cause that was not recorded is reported as "other", never assumed.
 
 ### Scenarios
 

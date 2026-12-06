@@ -98,7 +98,7 @@ NightWatch is built as an agent runtime first and an interface second. The agent
 ### Safe by construction
 
 - **Read-only, enforced.** Investigators receive only the intersection of their role's capabilities and the gateway's read-only tools. Mutating tools are unreachable, and a deliberate test target proves it.
-- **Every tool call passes one gateway.** Safety, cache, execution, redaction, size cap and journal, in that order, with every layer failing closed.
+- **Every tool call passes one gateway.** Safety, cache, execution, redaction, size cap and journal, in that order. The layers that guard what goes in or out fail closed: a safety error blocks the call, and a redaction error withholds the output. The helpers that only save work (the cache, the stale-run guard) fail open, so a hiccup costs time, never safety.
 - **Untrusted text stays data.** Alert titles, log lines, tickets and runbooks are fenced, screened for injection and never obeyed.
 - **Exactly-once actions.** Every outward action is a state machine with three independent axes: permission, dispatch and outcome. After a lost reply NightWatch looks up what landed before it retries, and an ambiguous result waits for a human instead of being guessed.
 - **An audit trail nobody can rewrite.** The run journal rejects edits and deletes at the database level.
@@ -121,7 +121,7 @@ NightWatch is built as an agent runtime first and an interface second. The agent
 | 200 alerts and a hard kill, then restart | **0** stuck, **0** duplicate effects, effects completed on **126 of 126** investigated incidents | [`soak/RESULTS.json`](soak/RESULTS.json) |
 | Automated tests | **1,360+** cases across 87 files, including property-based and fuzz suites | [`tests/`](tests) |
 
-Replay results use recorded model responses, which exercises the full pipeline, tools, gateway, ledger and grader. The laboratory also has a real-model mode that records every attempt and separates provider failures from graded ones. Details: [docs/TESTING.md](docs/TESTING.md).
+Replay results use recorded model responses, which exercises the full pipeline, tools, gateway, ledger and grader. The laboratory also has a real-model mode that records every attempt and counts the ones that never reached grading separately, by their recorded cause. Details: [docs/TESTING.md](docs/TESTING.md).
 
 <div align="center">
 <img src="docs/img/lost-reply.png" alt="A lost Slack reply still means one message" width="420" />

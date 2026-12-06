@@ -4,7 +4,7 @@ Every tool call an agent makes passes through one gateway, and everything that f
 
 ![The safety pipeline](img/safety-pipeline.svg)
 
-The gateway runs: run guard -> mutation guard -> safety (command tools) -> cache -> execute -> redact -> cap -> record. The first block wins, and later layers do not run for a call an earlier layer has refused. Every layer fails closed.
+The gateway runs: run guard -> mutation guard -> safety (command tools) -> cache -> execute -> redact -> cap -> record. The first block wins, and later layers do not run for a call an earlier layer has refused. The guarding layers fail closed: the mutation guard, every safety layer and redaction. Three helpers fail open on purpose because they only save work or add labels: the cache (an error is a miss), the stale-run guard (it stops abandoned work, and a database blip must not blind a live run) and the injection tripwire (it only labels suspicious records).
 
 ## Before execution (command-executing tools)
 
@@ -31,10 +31,12 @@ A report summary is model output written after reading attacker-controllable tex
 
 The Kubernetes read permissions an installation needs are generated from the adapter allowlist (`nightwatch/adapters/rbac.py`), so the credential the system holds matches what it can use.
 
-## Fail closed, everywhere
+## Where it fails closed, and where it fails open
 
 - Configuration is validated and clamped, and there is deliberately no way to express "no limit": a typo can never turn a cap into unbounded.
-- The safety judge fails closed. The role registry fails open to the safe generalist, because the cost of a worse plan is only a slower investigation.
+- The safety judge fails closed.
+- Redaction fails closed: if the redactor itself errors, the tool output is replaced with a placeholder, so a bug costs one result, never a leaked secret.
+- The role registry fails open to the safe generalist, because the cost of a worse plan is only a slower investigation.
 - The effect executor refuses to retry a write whose outcome is `unknown`.
 
 ## Tested adversarially

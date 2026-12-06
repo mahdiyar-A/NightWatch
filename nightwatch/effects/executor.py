@@ -15,6 +15,7 @@ A crash anywhere leaves a row the next process can interpret without guessing:
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import random
@@ -45,7 +46,8 @@ class EffectExecutor:
     def __init__(self, db: Database, providers: Iterable[EffectProvider] | dict[str, EffectProvider], *,
                  journal: Journal | None = None, policies: dict[str, RetryPolicy] | None = None,
                  verify_permission: PermissionVerifier | None = None, crash_hook: CrashHook | None = None,
-                 inflight_stale_s: float = 120.0, rng: Callable[[], float] = random.random):
+                 inflight_stale_s: float = 120.0, call_deadline_s: float = 30.0,
+                 rng: Callable[[], float] = random.random):
         self.db = db
         self.ledger = Ledger(db)
         self.providers = dict(providers) if isinstance(providers, dict) else {p.kind: p for p in providers}
@@ -56,6 +58,12 @@ class EffectExecutor:
         # A started attempt younger than this may still be running in another live worker; only
         # older ones are declared crashed. Must exceed the longest provider call.
         self.inflight_stale_s = inflight_stale_s
+        # Hard cap on one provider call. A transport timeout bounds each phase, not the whole call; this bounds the
+        # whole call, so a live attempt always records its outcome before it can be declared crashed. 0 means
+        # "the other worker is already dead" (tests, chaos) and skips the check.
+        if 0 < inflight_stale_s < 2 * call_deadline_s:
+            raise ValueError(f"inflight_stale_s ({inflight_stale_s}) must be at least twice call_deadline_s ({call_deadline_s})")
+        self.call_deadline_s = call_deadline_s
         self.rng = rng
 
     # ------------------------------------------------------------------ helpers
@@ -213,9 +221,12 @@ class EffectExecutor:
                     return await self._after_outcome(row, new)
             if receipt is None:
                 try:
-                    receipt = await provider.apply(step, row, payload)
+                    receipt = await asyncio.wait_for(provider.apply(step, row, payload), self.call_deadline_s)
                 except ProviderError as e:
                     err = e
+                except TimeoutError:
+                    # The request may have reached the service: unknown, reconciled by lookup, never resent blindly.
+                    err = Ambiguous(f"provider call exceeded {self.call_deadline_s:g}s")
                 except Exception as e:
                     # A client bug after bytes may have left: we cannot claim it did not land.
                     err = Ambiguous(f"unexpected {type(e).__name__}: {e}")

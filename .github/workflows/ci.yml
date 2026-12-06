@@ -17,9 +17,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -e ".[dev]"
-      # Syntax errors, undefined names and invalid comparisons only: a gate that is green today and means something.
-      - run: pip install ruff && ruff check . --isolated --select E9,F63,F7,F82
-      - run: python -m pytest -q -m "not real_model" --reruns 2 --only-rerun "AssertionError|ConnectionDoesNotExistError|AdminShutdownError|InterfaceError"
+      # All of Pyflakes plus syntax errors. Unused imports (re-exports) and redefinitions (pytest fixtures passed as
+      # arguments) are the two rule families still excluded; they are widened next.
+      - run: pip install ruff && ruff check . --isolated --select E9,F --ignore F401,F811
+      # A failed assertion is never retried: it means the code did something unexpected. Only dropped database
+      # connections on the shared CI Postgres are retried, and every rerun is listed in the summary (-rR).
+      - run: python -m pytest -q -rR -m "not real_model" --reruns 1 --only-rerun "ConnectionDoesNotExistError|AdminShutdownError|InterfaceError"
   docker:
     runs-on: ubuntu-latest
     needs: test

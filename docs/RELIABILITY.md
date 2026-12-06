@@ -12,6 +12,10 @@ An action that touches the outside world (a Slack post, a ticket comment, a pull
 | Dispatch | `not_started` -> `started` -> `completed` |
 | Outcome | `unobserved`, `accepted`, `succeeded`, `rejected`, `unknown` |
 
+### One message per report
+
+The delivery id is derived from the run, the effect kind and the incident, with no clock and no randomness, so a retry, a restarted worker and a second replica all arrive at the same id for the same report. The rule that follows: **each report is sent once**. The first investigation posts its report once. When a person presses *Continue*, the continuation is a new run that writes a new report, and that report is posted once too. Recovery, backfill and reconciliation never post a report again (`tests/test_integration_flow.py::test_continuation_posts_its_new_report_once`).
+
 ### The protocol for every attempt
 
 1. Lock the row; refuse if the outcome is `unknown` (never auto-retry a write we cannot see).
@@ -20,6 +24,8 @@ An action that touches the outside world (a Slack post, a ticket comment, a pull
 4. Probe the service: did this delivery already land?
 5. Write, carrying the delivery id.
 6. Record the receipt and the outcome.
+
+Every provider call has a hard 30-second deadline. An attempt is declared crashed only after 120 seconds without an outcome, so a live call always finishes (or times out as `unknown`) before a recoverer can take its row.
 
 An ambiguous result is never guessed. It becomes `unknown` and waits for a person. Retry behavior is data per effect kind (`effects/policy.py`): a write may be idempotent by construction, carry a delivery key the service can be queried for, or be refused outright.
 

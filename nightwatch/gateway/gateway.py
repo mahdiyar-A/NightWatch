@@ -7,12 +7,12 @@
 
 * Mutating tools are refused unless `ctx.allow_mutating` (set only by the effect executor);
   read-only is enforced here by tool metadata, never by prompt wording.
-* Safety runs for tools whose input schema has a `command` property; every layer fails closed.
+* Safety runs for tools whose input schema has a `command` property; every safety layer fails closed.
 * Cache: only `cacheable and not mutates`, run-scoped, TTL from Settings. Any cache error is a
   miss (fail open): the cache only saves time, losing it must not lose the call.
 * Execute: per-tool timeout, wrapped in `ctx.progress.bounded(...)` so the liveness watchdog
   knows a slow call is legitimate; exceptions become error results, never raise into the agent.
-* Redact (deterministic, fails open with a metric) BEFORE the cap, so the summariser, the
+* Redact (deterministic, fails closed with a metric: a redactor error withholds the output) BEFORE the cap, so the summariser, the
   cache, the DB and the journal only ever see redacted text.
 * Record: a `tool_calls` row (args redacted, args_hash of the original args so continuations
   can recognise completed calls) plus a journal event. Bookkeeping failures are logged and

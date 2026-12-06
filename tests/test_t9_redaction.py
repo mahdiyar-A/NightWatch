@@ -143,15 +143,18 @@ def test_redact_obj_nested():
     assert '"n": 3' in out
 
 
-def test_fails_open_with_metric(monkeypatch, caplog):
+def test_fails_closed_with_metric(monkeypatch, caplog):
     metrics.reset()
 
     def broken(*a, **k):
         raise RuntimeError("bug")
     monkeypatch.setattr(redaction, "_redact", broken)
     with caplog.at_level(logging.ERROR):
-        assert redact(f"key={AWS_KEY}") == f"key={AWS_KEY}"
+        out = redact(f"key={AWS_KEY}")
+    assert AWS_KEY not in out and out == redaction.REDACTION_FAILED
     assert metrics.get("redaction_failures") == 1
+    monkeypatch.undo()
+    assert redact(out) == out                    # the placeholder is stable under re-redaction
     assert AWS_KEY not in caplog.text            # the failure log never carries the content
 
 
@@ -208,3 +211,12 @@ def test_public_ruleset_samples(rule):
     }
     out = redact(f"value {samples[rule]} end")
     assert f"[REDACTED:{rule}]" in out
+
+
+def test_redact_obj_fails_closed_when_both_paths_break(monkeypatch):
+    def broken(*a, **k):
+        raise RuntimeError("bug")
+    monkeypatch.setattr(redaction, "_redact_obj", broken)
+    monkeypatch.setattr(redaction, "_redact", broken)
+    out = json.dumps(redact_obj({"log": f"token {AWS_KEY}", "rows": [f"x {JWT}"]}))
+    assert AWS_KEY not in out and JWT not in out and "redaction-error" in out

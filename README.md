@@ -10,6 +10,7 @@
 ![Autonomous agents](https://img.shields.io/badge/agents-6%20parallel%20roles-ff8a1f)
 ![Tests](https://img.shields.io/badge/tests-1%2C360%2B-2ea44f)
 ![Scenarios](https://img.shields.io/badge/lab-18%2F18-8a2be2)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Hackathon](https://img.shields.io/badge/Zyrelyx%20Global%20AI%20Hackathon-2026-ffb52e)
 
 ### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
@@ -164,5 +165,5 @@ NightWatch investigates and reports. It reads your systems with least-privilege 
 ---
 
 <div align="center">
-Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a> for the Zyrelyx Global AI Hackathon.
+Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a> for the Zyrelyx Global AI Hackathon. Released under the [MIT License](LICENSE).
 </div>

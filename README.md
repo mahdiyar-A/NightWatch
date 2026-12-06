@@ -18,7 +18,7 @@ An autonomous team of AI agents that investigates your production incidents, pro
 
 ### [Open the live demo](https://easily-maple-warnings-peace.trycloudflare.com)  ·  [Watch the 4-minute video](https://www.youtube.com/watch?v=kPDkZ5_WUyM)  ·  [Devpost](https://devpost.com/software/nightwatch-wake-up-to-the-why)
 
-[How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Run it](#run-it-yourself) · [Evaluation guide](docs/JUDGES.md) · [Docs](#more)
+[How it works](#how-it-works) · [Proof](#proof-not-promises) · [See it](#see-it) · [Run it](#run-it-yourself) · [Evaluation guide](docs/EVALUATION.md) · [Docs](#more)
 
 Try the guided Tour on the live demo. No sign-up, no setup.
 
@@ -156,8 +156,8 @@ To host it, [`render.yaml`](render.yaml) is a one-click Render blueprint, and [`
 | If you want to see | Start here |
 |---|---|
 | How it is built | [Architecture](docs/ARCHITECTURE.md), [Agents](docs/AGENTS.md), [Safety](docs/SAFETY.md), [Reliability](docs/RELIABILITY.md) |
-| What makes it different | [Why it is different](docs/JUDGES.md#innovation) and the adversarial scenarios in [`fixtures/adv_*`](fixtures) |
-| How it fits a real team | [Integrations and deployment](docs/JUDGES.md#utility) and [Configuration](docs/CONFIGURATION.md) |
+| What makes it different | [Why it is different](docs/EVALUATION.md#innovation) and the adversarial scenarios in [`fixtures/adv_*`](fixtures) |
+| How it fits a real team | [Integrations and deployment](docs/EVALUATION.md#utility) and [Configuration](docs/CONFIGURATION.md) |
 | It running | The [video](https://www.youtube.com/watch?v=kPDkZ5_WUyM), the live [Tour](https://easily-maple-warnings-peace.trycloudflare.com), and the [3-minute evaluation path](docs/DEMO.md) |
 
 ## Repository map
@@ -180,7 +180,7 @@ NightWatch investigates and reports. It reads your systems with least-privilege 
 
 ## More
 
-[Architecture](docs/ARCHITECTURE.md) · [Agent design](docs/AGENTS.md) · [Safety](docs/SAFETY.md) · [Reliability and the effect ledger](docs/RELIABILITY.md) · [Testing and proof](docs/TESTING.md) · [Demo guide](docs/DEMO.md) · [Evaluation guide](docs/JUDGES.md) · [Configuration](docs/CONFIGURATION.md) · [Design decisions](docs/DECISIONS.md) · [Third-party credits](docs/THIRD_PARTY.md)
+[Architecture](docs/ARCHITECTURE.md) · [Agent design](docs/AGENTS.md) · [Safety](docs/SAFETY.md) · [Reliability and the effect ledger](docs/RELIABILITY.md) · [Testing and proof](docs/TESTING.md) · [Demo guide](docs/DEMO.md) · [Evaluation guide](docs/EVALUATION.md) · [Configuration](docs/CONFIGURATION.md) · [Design decisions](docs/DECISIONS.md) · [Third-party credits](docs/THIRD_PARTY.md)
 
 ---
 

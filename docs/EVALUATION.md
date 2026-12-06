@@ -1,6 +1,6 @@
-# For judges
+# Evaluation guide
 
-The hackathon asks for AI agents, multi-agent orchestration and autonomous SaaS that is inspectable, reliable and usable. This page maps each part of the published rubric to evidence in the repository.
+A short path through NightWatch for anyone assessing it: what to check, and where in the repository the evidence lives.
 
 ## At a glance
 
@@ -12,9 +12,9 @@ The hackathon asks for AI agents, multi-agent orchestration and autonomous SaaS 
 | Source | About 15,800 lines of Python in 21 subsystem packages, 87 test files |
 | Fast path | [Three-minute evaluation](DEMO.md) |
 
-## Technical architecture and engineering depth (35%)
+## Architecture and engineering depth
 
-| Rubric language | Evidence |
+| What to check | Evidence |
 |---|---|
 | System design quality | [Architecture](ARCHITECTURE.md): six planes over a single transactional core |
 | Effective orchestration of AI models, APIs and data layers | [Agents](AGENTS.md): triage, parallel investigators, synthesis, verification; a tier-aware model router; eight read-only data-source adapters |
@@ -22,7 +22,7 @@ The hackathon asks for AI agents, multi-agent orchestration and autonomous SaaS 
 | Error handling | [Reliability](RELIABILITY.md): partial reports with recorded reasons, fallback plans, tier fallback, rate pacing |
 | Production readiness | Heartbeat and watchdog, database-clock sweeper, admission budgets, OpenTelemetry traces, Prometheus metrics, Docker image with health check, CI with a regression gate |
 
-## Innovation and originality (25%) <a id="innovation"></a>
+## What makes it different <a id="innovation"></a>
 
 | Differentiator from a generic wrapper | Evidence |
 |---|---|
@@ -34,7 +34,7 @@ The hackathon asks for AI agents, multi-agent orchestration and autonomous SaaS 
 | Memory whose trust moves with human feedback | `memory/feedback.py` |
 | Shadow modes: measure a component before trusting it | [Architecture](ARCHITECTURE.md#modes-measure-before-you-trust) |
 
-## Real-world utility and scalability (25%) <a id="utility"></a>
+## Real-world fit and scale <a id="utility"></a>
 
 - **Fits existing workflows.** Alertmanager, Grafana, PagerDuty, Datadog and plain-JSON webhooks in; Slack and ticket comments out; eight read-only data sources (Prometheus, Loki, Kubernetes, GitHub and GitHub Issues, AWS, Datadog, PagerDuty) plus runbooks.
 - **Safe to hand credentials to.** Read-only by construction with least-privilege access generated from its own allowlist. See [Safety](SAFETY.md).
@@ -42,7 +42,7 @@ The hackathon asks for AI agents, multi-agent orchestration and autonomous SaaS 
 - **Cost-aware.** Tiered model routing keeps heavy models for synthesis, and the system runs on free-tier and open-weight models.
 - **Simple to deploy.** One container plus Postgres. State, queue, locks and the ledger live in the database, so a second instance is safe to run.
 
-## Execution and demo clarity (15%)
+## Seeing it run
 
 - A live deployment with a guided Tour that runs the real pipeline.
 - A 4-minute video covering the problem, the guided demo, the proof and a live incident.

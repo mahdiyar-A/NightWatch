@@ -38,6 +38,6 @@ Slack Web API, the Model Context Protocol, and model providers (Anthropic, Googl
 
 ## Original work
 
-The architecture, agents, effect ledger, safety pipeline, liveness system, fault laboratory, console, fixtures and documentation in this repository were written during the hackathon sprint.
+The architecture, agents, effect ledger, safety pipeline, liveness system, fault laboratory, console, fixtures and documentation in this repository are original work written for this project.
 
 NightWatch itself is released under the [MIT License](../LICENSE). Each dependency stays under its own license; they are installed from their public packages and are not copied into this repository.

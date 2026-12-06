@@ -12,5 +12,5 @@ Ambiguities in the spec are resolved the simpler way and logged here.
 | D6 | Single org (`default`) for the MVP; every table carries `org` so the lock/budget logic is already per-org. | No auth/billing scope. |
 | D7 | Findings bodies are stored in a `blobs` table (`db://…` uri) instead of object storage. | Keeps deploy to one container + Postgres. |
 | D8 | Proven public libraries are preferred over bespoke code wherever one fits (secret rules, shell parsing, retries). Each is credited in docs/THIRD_PARTY.md. | Less code to trust, faster to ship. |
-| D9 | Demo mode uses a scripted model and is always labelled as such; benchmark numbers come only from real runs and are reported as measured, including failures. | The hackathon rules disqualify fabricated results. |
+| D9 | Demo mode uses a scripted model and is always labelled as such; benchmark numbers come only from real runs and are reported as measured, including failures. | A number nobody can reproduce is worth nothing, and a fabricated one destroys trust in all the others. |
 | D10 | One mutating fixture tool (`restart_service`) exists on purpose to prove investigators can never reach mutating tools. | Test target for the P7 guard. |

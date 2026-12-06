@@ -169,5 +169,5 @@ NightWatch investigates and reports. It reads your systems with least-privilege 
 ---
 
 <div align="center">
-Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a> for the Zyrelyx Global AI Hackathon. Released under the [MIT License](LICENSE).
+Built by <a href="https://github.com/mahdiyar-A">Mahdiyar Ashrafioun</a> for the Zyrelyx Global AI Hackathon. Released under the <a href="LICENSE">MIT License</a>.
 </div>

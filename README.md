@@ -25,7 +25,7 @@ Try the guided Tour on the live demo. No sign-up, no setup.
 
 <br />
 
-<img src="docs/img/hero.png" alt="NightWatch: wake up to the why. An incident report with root cause, evidence and ruled-out causes, a single Slack message, and an approval prompt" width="100%" />
+<img src="docs/img/hero.png" alt="NightWatch: wake up to the why. A root-cause report lit against a terminal of 2 a.m. noise: cause, proof, ruled-out causes, confidence, and a message sent to the on-call channel" width="100%" />
 
 </div>
 
